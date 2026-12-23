@@ -3,8 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use muninn_aether_vault::{
-    AgentId, AgentRole, IssueApiKeyRequest, McpServer, ModelId, ScopeTag, VaultConfig, VaultEngine,
-    WarmKvRequest,
+    AgentId, AgentRole, IssueApiKeyRequest, McpServer, ScopeTag, VaultConfig, VaultEngine,
 };
 use serde_json::{json, Value};
 use tokio::io::BufReader;
@@ -422,7 +421,7 @@ async fn mcp_recall_emits_structured_static_prefix_and_dynamic_context() {
 }
 
 #[tokio::test]
-async fn mcp_scoped_session_enforces_scopes_defaults_stage_scope_and_emits_kv_hint() {
+async fn mcp_scoped_session_enforces_scopes_and_defaults_stage_scope() {
     let vault = TempVault::new();
     vault.write(
         "Profile/Core.md",
@@ -442,14 +441,6 @@ async fn mcp_scoped_session_enforces_scopes_defaults_stage_scope_and_emits_kv_hi
             .await
             .unwrap(),
     );
-    let model = ModelId::new("llama-3.1-8b").unwrap();
-    let warm = engine
-        .warm_kv_cache(
-            WarmKvRequest::new(model.clone()).with_scope(ScopeTag::new("engineering").unwrap()),
-        )
-        .await
-        .unwrap();
-    assert!(warm.blocks_warmed >= 1);
 
     let issued = engine
         .issue_api_key(
@@ -475,8 +466,7 @@ async fn mcp_scoped_session_enforces_scopes_defaults_stage_scope_and_emits_kv_hi
             "name": "aether_recall",
             "arguments": {
                 "query": "PagedAttention KV prefix Executive compensation",
-                "structured": true,
-                "kv_model": "llama-3.1-8b"
+                "structured": true
             }
         }
     });
@@ -538,8 +528,6 @@ async fn mcp_scoped_session_enforces_scopes_defaults_stage_scope_and_emits_kv_hi
         .as_str()
         .unwrap()
         .contains("Executive compensation"));
-    assert_eq!(sc["kv_hint"]["model_id"], "llama-3.1-8b");
-    assert!(sc["kv_hint"]["cache_hit_tokens"].as_u64().unwrap() > 0);
 
     assert_eq!(resps[1]["result"]["isError"], true);
 

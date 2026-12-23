@@ -56,9 +56,10 @@ Local Docker Compose stack and SQLite setup for Aether SDK development. All serv
 
 Default values (matching `.env.example`):
 
-- **PostgreSQL + pgvector**: `postgresql://aether:aether_dev@localhost:15432/aether` (`AETHER_POSTGRES_URL`)
-- **Qdrant HTTP**: `http://localhost:16333` (`AETHER_QDRANT_URL`)
-- **Qdrant gRPC**: `http://localhost:16334` (`AETHER_QDRANT_GRPC_URL`)
-- **Neo4j Bolt**: `bolt://localhost:17687` (`AETHER_NEO4J_URI`, default auth `neo4j` / `aether_dev`)
-- **Valkey**: `redis://localhost:16379` (`AETHER_VALKEY_URL`)
+- **PostgreSQL + pgvector**: `postgresql://aether:aether_dev@localhost:15432/aether` (`PGVECTOR_DATABASE_URL`)
+- **Qdrant HTTP**: `http://localhost:16333` (`QDRANT_URL`)
+- **Qdrant gRPC**: `http://localhost:16334`
+- **Neo4j HTTP**: `http://localhost:17474` (`NEO4J_URL`, default auth `neo4j` / `aether_dev`)
+- **Neo4j Bolt**: `bolt://localhost:17687`
+- **Valkey**: `redis://localhost:16379` (`REDIS_URL`)
 - **SQLite**: `.aether/dev.db` (`AETHER_SQLITE_PATH`)

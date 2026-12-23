@@ -175,7 +175,7 @@ cargo test -p muninn-aether-adapters --all-features
 QDRANT_URL=http://127.0.0.1:16333 \
 NEO4J_URL=http://127.0.0.1:17474 \
 NEO4J_PASSWORD=aether_dev \
-PGVECTOR_URL=postgresql://aether:aether_dev@127.0.0.1:15432/aether \
+PGVECTOR_DATABASE_URL=postgresql://aether:aether_dev@127.0.0.1:15432/aether \
 REDIS_URL=redis://127.0.0.1:16379 \
 cargo test -p muninn-aether-sdk --test live_docker --features live-docker -- --ignored
 ```

@@ -75,10 +75,10 @@ Default features are empty (`default = []`). `InMemoryBackend` and middleware wr
 
 | Compose service | Image | Container name | Host port(s) | Container port(s) | `.env.example` variables |
 | --- | --- | --- | --- | --- | --- |
-| `postgres` | `pgvector/pgvector:pg17` | `aether-postgres` | `15432` | `5432` | `AETHER_POSTGRES_USER` (`aether`), `AETHER_POSTGRES_PASSWORD` (`aether_dev`), `AETHER_POSTGRES_DB` (`aether`), `AETHER_POSTGRES_PORT` (`15432`), `AETHER_POSTGRES_URL` |
-| `qdrant` | `qdrant/qdrant:latest` | `aether-qdrant` | `16333`, `16334` | `6333`, `6334` | `AETHER_QDRANT_HTTP_PORT` (`16333`), `AETHER_QDRANT_GRPC_PORT` (`16334`), `AETHER_QDRANT_URL`, `AETHER_QDRANT_GRPC_URL` |
-| `neo4j` | `neo4j:5-community` | `aether-neo4j` | `17474`, `17687` | `7474`, `7687` | `AETHER_NEO4J_USER` (`neo4j`), `AETHER_NEO4J_PASSWORD` (`aether_dev`), `AETHER_NEO4J_HTTP_PORT` (`17474`), `AETHER_NEO4J_BOLT_PORT` (`17687`), `AETHER_NEO4J_URI` |
-| `valkey` | `valkey/valkey:8-alpine` | `aether-valkey` | `16379` | `6379` | `AETHER_VALKEY_PORT` (`16379`), `AETHER_VALKEY_URL` |
+| `postgres` | `pgvector/pgvector:pg17` | `aether-postgres` | `15432` | `5432` | `AETHER_POSTGRES_USER` (`aether`), `AETHER_POSTGRES_PASSWORD` (`aether_dev`), `AETHER_POSTGRES_DB` (`aether`), `AETHER_POSTGRES_PORT` (`15432`), `PGVECTOR_DATABASE_URL` |
+| `qdrant` | `qdrant/qdrant:latest` | `aether-qdrant` | `16333`, `16334` | `6333`, `6334` | `AETHER_QDRANT_HTTP_PORT` (`16333`), `AETHER_QDRANT_GRPC_PORT` (`16334`), `QDRANT_URL` |
+| `neo4j` | `neo4j:5-community` | `aether-neo4j` | `17474`, `17687` | `7474`, `7687` | `AETHER_NEO4J_USER` (`neo4j`), `AETHER_NEO4J_PASSWORD` (`aether_dev`), `AETHER_NEO4J_HTTP_PORT` (`17474`), `AETHER_NEO4J_BOLT_PORT` (`17687`), `NEO4J_URL` |
+| `valkey` | `valkey/valkey:8-alpine` | `aether-valkey` | `16379` | `6379` | `AETHER_VALKEY_PORT` (`16379`), `REDIS_URL` |
 | SQLite (host file) | Local `sqlite3` | `n/a` | `n/a` | `n/a` | `AETHER_SQLITE_PATH` (`.aether/dev.db`) |
 
 PostgreSQL startup executes `infra/postgres/init/01-pgvector.sql` (`CREATE EXTENSION IF NOT EXISTS vector;`).

@@ -39,8 +39,6 @@ This reference lists the workspace crates, validated newtypes, trait contracts, 
 | `AgentId` | Lowercase ASCII `[a-z0-9._-]`, `1..=128` bytes | `AgentId::new(raw)` |
 | `KeyId` | `key_<16..32-hex>` (`key_<16-hex>` when generated) | `KeyId::generate()`, `KeyId::parse(raw)` |
 | `ApiKeySecret` | `aek_<hex>` with `>= 32` hex characters (`aek_<64-hex>` generated, non-`Serialize`, redacts `Debug` and `Display`) | `ApiKeySecret::generate()`, `ApiKeySecret::parse(raw)` |
-| `ModelId` | Non-empty trimmed string without control characters | `ModelId::new(raw)` |
-| `KvBlockHash` | 64-hex SHA-256 KV block identifier | `KvBlockHash::genesis()`, `paged_chained(...)`, `cache_blend(...)`, `parse(raw)` |
 
 ## Core storage traits (`muninn-aether-core`)
 
@@ -94,9 +92,7 @@ pub trait OutboundConnector: Send + Sync {
 
 | Trait | Methods | Built-in implementations |
 | --- | --- | --- |
-| `Embedder` | `id(&self)`, `dimensions(&self)`, `embed(&self, text)`, `device(&self)` | `HashedNgramEmbedder` (`256`-dim default), `DenseSubwordEmbedder` (`384`-dim default), `LocalGpuEmbedder` |
-| `Reranker` | `id(&self)`, `top_k(&self)`, `rerank(&self, query, candidates)` | `CrossEncoderReranker` (`DEFAULT_RERANK_TOP_K = 30`), `NoopReranker` |
-| `KvCacheAdapter` | `id`, `hydrate`, `warm_blocks`, `lookup_blocks`, `evict_blocks`, `stats` | `InMemoryKvCacheAdapter`, `VllmLmCacheHttpAdapter` |
+| `Embedder` | `id(&self)`, `dimensions(&self)`, `embed(&self, text)` | `HashedNgramEmbedder` (`256`-dim default), `DenseSubwordEmbedder` (`384`-dim default) |
 
 ## Orchestration APIs (`MemoryManager`, `Indexer`, `recall`, `VaultEngine`)
 
@@ -121,7 +117,7 @@ pub trait OutboundConnector: Send + Sync {
 | Recall & inspection | `recall(RecallRequest)`, `recall_as(&ScopedApiKey, RecallRequest)`, `inspect_source(&str)`, `inspect_source_as(&ScopedApiKey, &str)` |
 | Inbox & Dream | `stage_memory(StageMemoryRequest)`, `stage_memory_as(&ScopedApiKey, StageMemoryRequest)`, `reconcile_inbox()`, `pending_inbox()`, `pending_inbox_as(&ScopedApiKey)`, `decide_inbox_candidate(&CandidateId, bool)`, `run_dream_pass()` |
 | Scoped API keys | `issue_api_key(IssueApiKeyRequest)`, `ensure_bootstrap_admin_key(AgentId, &ApiKeySecret)`, `authenticate_api_key(&ApiKeySecret)`, `list_api_keys()`, `revoke_api_key(&KeyId)` |
-| Team Git & KV cache | `git_sync(GitSyncOptions)`, `warm_kv_cache(WarmKvRequest)`, `warm_kv_cache_as(&ScopedApiKey, WarmKvRequest)`, `kv_stats(Option<&ModelId>)` |
+| Team Git | `git_sync(GitSyncOptions)` |
 
 ## Errors (`AetherError` and `AuthError`)
 

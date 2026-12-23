@@ -7,7 +7,6 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::auth::{ApiKeySecret, ScopedApiKey};
 use crate::engine::VaultEngine;
-use crate::kv::ModelId;
 use crate::types::{AmuId, RecallRequest, ScopeTag, StageMemoryRequest, TokenBudget, VaultTier};
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -166,11 +165,6 @@ impl McpServer {
         if let Some(include_hot) = args.get("include_hot_profile").and_then(Value::as_bool) {
             req.include_hot_profile = include_hot;
         }
-        if let Some(model_raw) = args.get("kv_model").and_then(Value::as_str) {
-            if !model_raw.trim().is_empty() {
-                req.kv_model = Some(ModelId::new(model_raw)?);
-            }
-        }
         let structured_flag = args
             .get("structured")
             .and_then(Value::as_bool)
@@ -180,7 +174,7 @@ impl McpServer {
             Some(agent) => self.engine.recall_as(agent, req).await?,
             None => self.engine.recall(req).await?,
         };
-        let mut structured_val = json!({
+        let structured_val = json!({
             "static_prefix": res.static_prefix,
             "dynamic_context": res.dynamic_context,
             "prefix_hash": res.prefix_hash.as_str(),
@@ -188,9 +182,6 @@ impl McpServer {
             "dynamic_tokens": res.dynamic_tokens,
             "tokens_used": res.tokens_used,
         });
-        if let Some(hint) = &res.kv_hint {
-            structured_val["kv_hint"] = serde_json::to_value(hint)?;
-        }
         let text = if structured_flag {
             serde_json::to_string(&structured_val)?
         } else if res.formatted_context.is_empty() {
@@ -329,8 +320,7 @@ fn tool_descriptors() -> Value {
                     "scope": { "type": "string", "description": "Active agent scope (e.g., 'engineering', 'global')." },
                     "max_tokens": { "type": "integer", "default": 1500, "description": "Strict token ceiling for returned context." },
                     "include_hot_profile": { "type": "boolean", "default": true },
-                    "structured": { "type": "boolean", "default": false, "description": "When true, returns JSON separating static_prefix (with prefix_hash) and dynamic_context for provider prompt caching." },
-                    "kv_model": { "type": "string", "description": "Optional target model identifier for PagedAttention/CacheBlend KV-cache reuse hints." }
+                    "structured": { "type": "boolean", "default": false, "description": "When true, returns JSON separating static_prefix (with prefix_hash) and dynamic_context for provider prompt caching." }
                 },
                 "required": ["query"]
             }

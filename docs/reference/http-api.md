@@ -23,12 +23,10 @@ When `require_auth` is `false`, `ControlPlaneServer::bind` permits only `127.0.0
 | `POST` | `/v1/git/sync` | `Admin` | Optional `{ remote, branch, push, commit_message }` | `GitSyncReport` (`remote`, `branch`, `head_commit`, `merged_cleanly`, `aether_conflicts_resolved`, `conflicted_files`, `sync_report`, `pushed`) |
 | `GET` | `/v1/vault/pull` | `Reader` | None | `VaultPullResponse` (`manifest`, `inbox_path`, `inbox_markdown`, `approved_mirror_path`, `approved_mirror_markdown`) |
 | `POST` | `/v1/vault/push` | `Contributor` (`Admin` for Inbox decisions or `run_dream`) | `{ notes?, deleted_paths?, private_paths?, inbox_markdown?, aetherignore?, run_dream? }` | `VaultPushResponse` (`sync_report`, `dream_report?`, `inbox_path`, `inbox_markdown`, `approved_mirror_path`, `approved_mirror_markdown`) |
-| `POST` | `/v1/recall` | `Reader` | `{ query, scope?, max_tokens?, include_hot_profile?, kv_model? }` | `RecallResponse` (`formatted_context`, `hot_prefix`, `static_prefix`, `dynamic_context`, `hot_amus`, `warm_cold_amus`, `entries`, `static_prefix_tokens`, `dynamic_tokens`, `tokens_used`, `prefix_hash`, `kv_hint?`) |
+| `POST` | `/v1/recall` | `Reader` | `{ query, scope?, max_tokens?, include_hot_profile? }` | `RecallResponse` (`formatted_context`, `hot_prefix`, `static_prefix`, `dynamic_context`, `hot_amus`, `warm_cold_amus`, `entries`, `static_prefix_tokens`, `dynamic_tokens`, `tokens_used`, `prefix_hash`) |
 | `POST` | `/v1/stage` | `Contributor` | `{ proposed_fact, suggested_tier?, scope?, target_note?, supersedes_amu_id?, proposed_by? }` | `{ candidate_id, inbox_path }` |
 | `POST` | `/v1/inspect` | `Reader` | `{ source_pointer }` | `{ source_pointer, content }` |
 | `POST` | `/v1/mcp` | Tool role (`Reader` or `Contributor`) | JSON-RPC 2.0 request object | JSON-RPC 2.0 response object |
-| `POST` | `/v1/kv/warm` | `Contributor` | `{ model_id, scope?, amu_ids?, target_tier?, include_hot_prefix?, include_cache_blend?, block_tokens? }` | `KvWarmReport` (`model_id`, `target_tier`, `blocks_warmed`, `blocks_reused`, `tokens_warmed`, `estimated_baseline_ttft_ms`, `estimated_warmed_ttft_ms`, `estimated_ttft_saved_ms`, `ttft_reduction_pct`, `fallback_used`, `block_hashes`) |
-| `GET` | `/v1/kv/stats` | Valid token (`Reader+`) | Optional `?model_id=<id>` | `KvCacheStats` (`adapter_id`, `persisted_blocks`, `total_tokens`, `total_bytes`, `tier_usage`, `models`) |
 | `GET` | `/v1/auth/keys` | `Admin` | None | `{ keys: Vec<ScopedApiKey> }` |
 | `POST` | `/v1/auth/keys` | `Admin` | `{ agent_id, role, scopes, expires_at? }` (RFC 3339) | `{ key: ScopedApiKey, secret: "aek_<64-hex>" }` |
 | `POST` | `/v1/auth/keys/revoke` | `Admin` | `{ key_id }` | `{ key_id, revoked: bool }` |

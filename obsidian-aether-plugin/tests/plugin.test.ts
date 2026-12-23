@@ -13,7 +13,7 @@ import {
   validateRelease,
   verifyReleaseDirectory,
 } from '../scripts/verify-release.mjs';
-import {AetherControlClient, assertControlPlaneBaseUrl, assertLoopbackBaseUrl} from '../src/api.ts';
+import {AetherControlClient, assertControlPlaneBaseUrl} from '../src/api.ts';
 import {
   ObsidianDesktopAdapter,
   PathDebouncer,
@@ -24,7 +24,6 @@ import {
   computeSha256Hex,
   formatDreamNotice,
   formatGitSyncNotice,
-  formatKvWarmNotice,
   formatStatusBarText,
   formatVaultSyncNotice,
   renderInboxPane,
@@ -97,10 +96,10 @@ describe('Aether Obsidian Companion Plugin', () => {
   });
 
   it('enforces loopback URLs and rejects remote hosts', () => {
-    assert.equal(assertLoopbackBaseUrl('http://127.0.0.1:14771'), 'http://127.0.0.1:14771');
-    assert.equal(assertLoopbackBaseUrl('http://localhost:14771'), 'http://localhost:14771');
-    assert.throws(() => assertLoopbackBaseUrl('http://192.168.1.50:14771'));
-    assert.throws(() => assertLoopbackBaseUrl('https://127.0.0.1:14771'));
+    assert.equal(assertControlPlaneBaseUrl('http://127.0.0.1:14771'), 'http://127.0.0.1:14771');
+    assert.equal(assertControlPlaneBaseUrl('http://localhost:14771'), 'http://localhost:14771');
+    assert.throws(() => assertControlPlaneBaseUrl('http://192.168.1.50:14771'));
+    assert.throws(() => assertControlPlaneBaseUrl('https://127.0.0.1:14771'));
     assert.throws(() => new AetherControlClient('http://example.com:14771'));
   });
 
@@ -226,7 +225,7 @@ describe('Aether Obsidian Companion Plugin', () => {
     }
   });
 
-  it('enforces remote bearer auth policy and drives Git sync and KV warming commands', async () => {
+  it('enforces remote bearer auth policy and drives the Git sync command', async () => {
     assert.equal(
       assertControlPlaneBaseUrl('https://team-vault.internal:14771', {apiKey: 'aek_test1234'}),
       'https://team-vault.internal:14771',
@@ -311,45 +310,6 @@ describe('Aether Obsidian Companion Plugin', () => {
           );
           return;
         }
-        if (req.method === 'POST' && req.url === '/v1/kv/warm') {
-          const parsed = JSON.parse(body) as {model_id: string};
-          res.end(
-            JSON.stringify({
-              model_id: parsed.model_id,
-              target_tier: 'gpu_hbm',
-              blocks_warmed: 4,
-              blocks_reused: 2,
-              tokens_warmed: 512,
-              estimated_baseline_ttft_ms: 92.0,
-              estimated_warmed_ttft_ms: 8.5,
-              estimated_ttft_saved_ms: 83.5,
-              ttft_reduction_pct: 90.8,
-              fallback_used: false,
-              block_hashes: ['b'.repeat(64)],
-            }),
-          );
-          return;
-        }
-        if (req.method === 'GET' && req.url === '/v1/kv/stats?model_id=qwen2.5-coder') {
-          res.end(
-            JSON.stringify({
-              adapter_id: 'in-memory-kv-v1',
-              persisted_blocks: 4,
-              total_tokens: 512,
-              total_bytes: 33554432,
-              tier_usage: {
-                gpu_hbm_blocks: 4,
-                host_dram_blocks: 0,
-                nvme_ssd_blocks: 0,
-                gpu_hbm_tokens: 512,
-                host_dram_tokens: 0,
-                nvme_ssd_tokens: 0,
-              },
-              models: ['qwen2.5-coder'],
-            }),
-          );
-          return;
-        }
         res.statusCode = 404;
         res.end(JSON.stringify({error: 'not found'}));
       });
@@ -367,7 +327,6 @@ describe('Aether Obsidian Companion Plugin', () => {
       const plugin = new AetherCompanionPlugin(mock.host, baseUrl, {
         fetchImpl: fetch,
         apiKey: 'aek_team_secret_0001',
-        defaultKvModel: 'qwen2.5-coder',
       });
       await plugin.onload();
 
@@ -377,14 +336,6 @@ describe('Aether Obsidian Companion Plugin', () => {
       assert.equal(mock.statusTexts.at(-1), 'Aether: Idle');
       assert.ok(mock.notices.at(-1)?.includes('2 Aether conflicts resolved'));
 
-      const kvWarmCmd = mock.commands.get('aether-warm-kv-cache');
-      assert.ok(kvWarmCmd);
-      await kvWarmCmd.callback();
-      assert.ok(mock.notices.at(-1)?.includes('qwen2.5-coder'));
-      assert.ok(mock.notices.at(-1)?.includes('90.8%'));
-
-      const stats = await plugin.client.getKvStats('qwen2.5-coder');
-      assert.equal(stats.persisted_blocks, 4);
       assert.ok(seenAuthHeaders.every((hdr) => hdr === 'Bearer aek_team_secret_0001'));
     } finally {
       await new Promise<void>((resolve, reject) => {
@@ -901,7 +852,6 @@ describe('Aether Obsidian Companion Plugin', () => {
     const plugin = new AetherCompanionPlugin(mockHost.host, 'http://127.0.0.1:14771', {
       fetchImpl: transport,
       apiKey: 'aek_initial_token',
-      defaultKvModel: 'llama-3.1-8b',
     });
     await plugin.onload();
     assert.equal(requests[0]?.url, 'http://127.0.0.1:14771/v1/status');
@@ -911,13 +861,11 @@ describe('Aether Obsidian Companion Plugin', () => {
     plugin.reconfigure('https://vault.internal:14771', {
       fetchImpl: transport,
       apiKey: 'aek_rotated_token',
-      defaultKvModel: 'qwen2.5-coder',
       runDreamOnPush: true,
     });
     await plugin.refreshStatus();
     assert.equal(requests[1]?.url, 'https://vault.internal:14771/v1/status');
     assert.equal(requests[1]?.auth, 'Bearer aek_rotated_token');
-    assert.equal(plugin.defaultKvModel, 'qwen2.5-coder');
     assert.equal(plugin.runDreamOnPush, true);
   });
 });
@@ -928,7 +876,7 @@ function createValidReleaseFixture() {
     name: 'Aether Memory Companion',
     version: '0.4.0',
     minAppVersion: '1.5.0',
-    description: 'Privacy-preserving two-way vault sync, Git lattice sync, and KV-cache warming for Aether MCP.',
+    description: 'Privacy-preserving two-way vault sync and Git lattice sync for Aether MCP.',
     author: 'Muninn Labs',
     authorUrl: 'https://github.com/muninn-hq/aether-sdk',
     isDesktopOnly: true,
@@ -1224,33 +1172,18 @@ describe('friendly connection errors', () => {
   });
 });
 
-describe('advanced KV warming opt-in', () => {
-  it('is off by default and migrates existing KV configuration to on', () => {
-    assert.equal(DEFAULT_SETTINGS.kvWarmingEnabled, false);
-    assert.equal(normalizePluginSettings(null).kvWarmingEnabled, false);
-    assert.equal(normalizePluginSettings({kvModel: 'llama-3.1-8b'}).kvWarmingEnabled, true);
-    assert.equal(normalizePluginSettings({kvEndpoint: 'http://127.0.0.1:8000'}).kvWarmingEnabled, true);
-    assert.equal(normalizePluginSettings({kvModel: 'x', kvWarmingEnabled: false}).kvWarmingEnabled, false);
-  });
-
-  it('only offers the Warm GPU KV cache command when enabled', async () => {
-    for (const enabled of [false, true]) {
-      const mock = createMockHost();
-      const plugin = new AetherCompanionPlugin(mock.host, 'http://127.0.0.1:14771', {
-        fetchImpl: async () => new Response('{}'),
-        kvWarmingEnabled: enabled,
-      });
-      await plugin.onload().catch(() => undefined);
-      const cmd = mock.commands.get('aether-warm-kv-cache');
-      assert.ok(cmd);
-      assert.equal(cmd.available?.(), enabled);
-    }
+describe('removed KV warming settings', () => {
+  it('drops keys saved by older versions', () => {
+    assert.deepEqual(
+      normalizePluginSettings({kvWarmingEnabled: true, kvEndpoint: 'http://127.0.0.1:8000', kvModel: 'x'}),
+      DEFAULT_SETTINGS,
+    );
   });
 });
 
 describe('Obsidian UI text guidelines', () => {
   // Obsidian's plugin guidelines ask for sentence case: only the first word and proper nouns are capitalized.
-  const PROPER = new Set(['Aether', 'Git', 'GPU', 'KV']);
+  const PROPER = new Set(['Aether', 'Git']);
   const isSentenceCase = (text: string): boolean =>
     text
       .split(/\s+/)
@@ -1261,7 +1194,7 @@ describe('Obsidian UI text guidelines', () => {
     const mock = createMockHost();
     const plugin = new AetherCompanionPlugin(mock.host);
     return plugin.onload().catch(() => undefined).then(() => {
-      assert.ok(mock.commands.size >= 5);
+      assert.ok(mock.commands.size >= 4);
       for (const cmd of mock.commands.values()) {
         assert.ok(isSentenceCase(cmd.name), `command name not in sentence case: "${cmd.name}"`);
       }
@@ -1290,7 +1223,7 @@ describe('plain-language status and notices', () => {
     assert.equal(formatStatusBarText({...baseStatus, pending_inbox_count: 3}), 'Aether: 3 to review');
   });
 
-  it('writes sync, dream, git, and KV notices without internal jargon', () => {
+  it('writes sync, dream, and git notices without internal jargon', () => {
     const sync = {files_scanned: 5, files_updated: 2, files_removed: 1, files_skipped_unchanged: 0, files_skipped_self_write: 0, amus_indexed: 9, reindexed_amus: 0, private_skipped: 3, inbox_approved: 0, inbox_rejected: 0};
     assert.equal(formatVaultSyncNotice(sync), 'Synced: 2 notes updated, 1 note removed, 3 private notes kept on this device.');
     assert.equal(
@@ -1304,10 +1237,6 @@ describe('plain-language status and notices', () => {
     assert.equal(
       formatGitSyncNotice({branch: 'main', merged_cleanly: true, conflicted_files: [], aether_conflicts_resolved: 2, sync_report: sync} as never),
       'Git sync finished on main (no conflicts): 2 Aether conflicts resolved.',
-    );
-    assert.equal(
-      formatKvWarmNotice({model_id: 'qwen', blocks_warmed: 4, tokens_warmed: 512, ttft_reduction_pct: 90.84} as never),
-      'KV cache warmed for qwen: 512 tokens, about 90.8% faster first token.',
     );
     for (const text of [formatVaultSyncNotice(sync), formatGitSyncNotice({branch: 'm', merged_cleanly: true, conflicted_files: [], aether_conflicts_resolved: 0, sync_report: sync} as never)]) {
       assert.doesNotMatch(text, /AMU/);

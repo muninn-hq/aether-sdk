@@ -141,6 +141,22 @@ async fn table_name_validation_accepts_valid_identifiers_and_rejects_injections(
 }
 
 #[tokio::test]
+async fn from_pool_reuses_the_pool_and_validates_the_table_name() {
+    let pool = sqlx::PgPool::connect_lazy("postgres://localhost/aether").unwrap();
+    let store = PgVectorStore::from_pool(pool.clone(), "aether_vectors").unwrap();
+    assert_eq!(store.table_name(), "aether_vectors");
+
+    // Closing the caller's pool closes the store's: they share one pool.
+    pool.close().await;
+    assert!(store.pool().is_closed());
+
+    assert!(matches!(
+        PgVectorStore::from_pool(pool, "bad; DROP TABLE x"),
+        Err(AetherError::InvalidInput(_))
+    ));
+}
+
+#[tokio::test]
 async fn config_and_store_debug_redact_database_url_userinfo() {
     let cfg = sample_config("aether_vectors");
     let cfg_debug = format!("{cfg:?}");

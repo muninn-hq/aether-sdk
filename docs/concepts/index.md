@@ -39,7 +39,7 @@ flowchart TD
 - `muninn-aether-cortex` implements `Indexer`, `PersonalizedPageRank`, `graph_scores`, and `recall::*` functions against core traits.
 - `muninn-aether-adapters` implements `InMemoryBackend`, `Batcher`, `Timeout`, `Resilient`, `Traced`, the `contract` test suite, and feature-gated drivers (`sqlite`, `redis`, `qdrant`, `pgvector`, `chroma`, `turbopuffer`, `neo4j`).
 - `muninn-aether-sdk` composes `MemoryManager` and optional OpenTelemetry initialization (`otel`).
-- `muninn-aether-vault` embeds `muninn-aether-core` and `muninn-aether-cortex` on top of a single-file SQLite WAL schema to compile Obsidian vaults, serve MCP and HTTP endpoints, sync Git team vaults, and warm GPU KV caches.
+- `muninn-aether-vault` embeds `muninn-aether-core` and `muninn-aether-cortex` on top of a single-file SQLite WAL schema to compile Obsidian vaults, serve MCP and HTTP endpoints, and sync Git team vaults.
 
 ## SDK write, sync, and recall pipeline
 
@@ -66,11 +66,10 @@ flowchart LR
 ```mermaid
 flowchart TD
     MD["Obsidian Markdown and .aetherignore"] -->|"parse_note"| PARSE["Frontmatter and ATX Parser (drops private)"]
-    PARSE -->|"sections and embeddings"| VSTORE["VaultStore (SQLite WAL: amus, amus_fts, amu_edges, kv_cache_blocks)"]
+    PARSE -->|"sections and embeddings"| VSTORE["VaultStore (SQLite WAL: amus, amus_fts, amu_edges)"]
     VENGINE["VaultEngine"] --> VSTORE
     VENGINE -->|"stage_memory and dream"| INBOX["Aether/Inbox.md and Aether/Compiled/Approved.md"]
     VENGINE -->|"git_sync"| GIT["Git Remote (lattice merge)"]
-    VENGINE -->|"warm_kv_cache and evict"| KV["KvCacheAdapter (InMemory or vLLM / LMCache)"]
     MCP["McpServer (stdio JSON-RPC)"] --> VENGINE
     HTTP["ControlPlaneServer (HTTP /v1/*)"] --> VENGINE
 ```
@@ -80,4 +79,4 @@ Explore the deeper mechanics across the concept pages in this section:
 - [System of Record, Derived Indexes & Consistency](./storage-and-consistency.md)
 - [Scopes, Tiers & Temporal Forgetting](./scopes-tiers-and-forgetting.md)
 - [Hybrid Recall, Personalized PageRank & RRF](./hybrid-recall-and-ppr.md)
-- [Obsidian AMUs, Prefix Caching & KV-Tensor Warming](./vault-amu-and-kv-cache.md)
+- [Obsidian AMUs, Prefix Caching & Re-indexing](./vault-amu-and-prefix-caching.md)

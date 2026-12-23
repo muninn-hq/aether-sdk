@@ -17,7 +17,6 @@ use crate::auth::{
 use crate::engine::VaultEngine;
 use crate::git::GitSyncOptions;
 use crate::inbox::{APPROVED_MIRROR_REL_PATH, INBOX_REL_PATH};
-use crate::kv::{KvStorageTier, ModelId, WarmKvRequest};
 use crate::mcp::McpServer;
 use crate::types::{
     AmuId, CandidateId, RecallRequest, ScopeTag, StageMemoryRequest, TokenBudget, VaultPushRequest,
@@ -27,7 +26,7 @@ use crate::types::{
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 
 /// HTTP/1.1 JSON control plane and team gateway for Obsidian status, scoped MCP/recall/stage/inspect,
-/// Git vault sync, API key management, and GPU KV-cache warming.
+/// Git vault sync, API key management, and OpenAPI discovery.
 pub struct ControlPlaneServer {
     local_addr: SocketAddr,
     shutdown_tx: watch::Sender<bool>,
@@ -49,8 +48,6 @@ struct RecallHttpRequest {
     max_tokens: Option<usize>,
     #[serde(default = "default_true")]
     include_hot_profile: bool,
-    #[serde(default)]
-    kv_model: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,23 +83,6 @@ struct GitSyncHttpRequest {
 }
 
 #[derive(Debug, Deserialize)]
-struct WarmKvHttpRequest {
-    model_id: String,
-    #[serde(default)]
-    scope: Option<String>,
-    #[serde(default)]
-    amu_ids: Option<Vec<String>>,
-    #[serde(default)]
-    target_tier: Option<String>,
-    #[serde(default = "default_true")]
-    include_hot_prefix: bool,
-    #[serde(default = "default_true")]
-    include_cache_blend: bool,
-    #[serde(default)]
-    block_tokens: Option<usize>,
-}
-
-#[derive(Debug, Deserialize)]
 struct IssueKeyHttpRequest {
     agent_id: String,
     role: String,
@@ -123,7 +103,6 @@ fn default_true() -> bool {
 struct ParsedHttpRequest {
     method: String,
     path: String,
-    query: Option<String>,
     headers: Vec<(String, String)>,
     body: Vec<u8>,
 }
@@ -336,8 +315,6 @@ async fn dispatch_route(
         ("POST", "/v1/stage") => handle_stage(engine, &req.body, agent).await,
         ("POST", "/v1/inspect") => handle_inspect(engine, &req.body, agent).await,
         ("POST", "/v1/mcp") => handle_mcp(engine, &req.body, agent).await,
-        ("POST", "/v1/kv/warm") => handle_kv_warm(engine, &req.body, agent).await,
-        ("GET", "/v1/kv/stats") => handle_kv_stats(engine, req.query.as_deref()).await,
         ("GET", "/v1/auth/keys") => {
             if let Err(resp) = require_role(agent, AgentRole::Admin) {
                 return resp;
@@ -518,12 +495,6 @@ async fn handle_recall(
     if let Some(max_tok) = parsed.max_tokens {
         match TokenBudget::new(max_tok) {
             Ok(b) => req.max_tokens = b,
-            Err(err) => return err_payload(err),
-        }
-    }
-    if let Some(model_raw) = parsed.kv_model.filter(|m| !m.trim().is_empty()) {
-        match ModelId::new(model_raw) {
-            Ok(m) => req.kv_model = Some(m),
             Err(err) => return err_payload(err),
         }
     }
@@ -853,10 +824,6 @@ fn build_openapi_spec(server_url: &str) -> Value {
                             "type": "boolean",
                             "default": true,
                             "description": "Include the deterministic byte-stable HOT profile prefix block"
-                        },
-                        "kv_model": {
-                            "type": "string",
-                            "description": "Optional model identifier for PagedAttention/CacheBlend KV-cache reuse hints"
                         }
                     }
                 },
@@ -907,25 +874,6 @@ fn build_openapi_spec(server_url: &str) -> Value {
                         "score": { "type": "number" }
                     }
                 },
-                "KvRecallHint": {
-                    "type": "object",
-                    "required": [
-                        "model_id",
-                        "prefix_block_hashes",
-                        "cache_blend_hashes",
-                        "cache_hit_tokens",
-                        "total_tokens",
-                        "estimated_ttft_saved_ms"
-                    ],
-                    "properties": {
-                        "model_id": { "type": "string" },
-                        "prefix_block_hashes": { "type": "array", "items": { "type": "string" } },
-                        "cache_blend_hashes": { "type": "array", "items": { "type": "string" } },
-                        "cache_hit_tokens": { "type": "integer", "minimum": 0 },
-                        "total_tokens": { "type": "integer", "minimum": 0 },
-                        "estimated_ttft_saved_ms": { "type": "number" }
-                    }
-                },
                 "RecallResponse": {
                     "type": "object",
                     "required": [
@@ -961,8 +909,7 @@ fn build_openapi_spec(server_url: &str) -> Value {
                         "static_prefix_tokens": { "type": "integer", "minimum": 0 },
                         "dynamic_tokens": { "type": "integer", "minimum": 0 },
                         "tokens_used": { "type": "integer", "minimum": 0 },
-                        "prefix_hash": { "type": "string" },
-                        "kv_hint": { "$ref": "#/components/schemas/KvRecallHint" }
+                        "prefix_hash": { "type": "string" }
                     }
                 },
                 "StageHttpRequest": {
@@ -1051,86 +998,6 @@ async fn handle_mcp(
     match mcp.handle_jsonrpc(rpc_req).await {
         Some(resp) => (200, "OK", resp),
         None => (200, "OK", json!({})),
-    }
-}
-
-async fn handle_kv_warm(
-    engine: &VaultEngine,
-    body: &[u8],
-    agent: Option<&ScopedApiKey>,
-) -> HttpTuple {
-    let parsed: WarmKvHttpRequest = match parse_json_body(body) {
-        Ok(req) => req,
-        Err(resp) => return resp,
-    };
-    let model_id = match ModelId::new(parsed.model_id) {
-        Ok(m) => m,
-        Err(err) => return err_payload(err),
-    };
-    let mut req = WarmKvRequest::new(model_id);
-    req.include_hot_prefix = parsed.include_hot_prefix;
-    req.include_cache_blend = parsed.include_cache_blend;
-
-    if let Some(scope_raw) = parsed.scope.filter(|s| !s.trim().is_empty()) {
-        match ScopeTag::new(scope_raw) {
-            Ok(s) => req.scope = Some(s),
-            Err(err) => return err_payload(err),
-        }
-    }
-    if let Some(raw_ids) = parsed.amu_ids {
-        let mut parsed_ids = Vec::with_capacity(raw_ids.len());
-        for raw in raw_ids {
-            match AmuId::parse(&raw) {
-                Ok(id) => parsed_ids.push(id),
-                Err(err) => return err_payload(err),
-            }
-        }
-        req.amu_ids = Some(parsed_ids);
-    }
-    if let Some(tier_raw) = parsed.target_tier {
-        match KvStorageTier::parse_str(&tier_raw) {
-            Some(t) => req.target_tier = t,
-            None => {
-                return (
-                    400,
-                    "Bad Request",
-                    json!({ "error": format!("invalid target_tier `{tier_raw}`") }),
-                );
-            }
-        }
-    }
-    if let Some(bt) = parsed.block_tokens {
-        if bt == 0 {
-            return (
-                400,
-                "Bad Request",
-                json!({ "error": "block_tokens must be greater than zero" }),
-            );
-        }
-        req.block_tokens = bt;
-    }
-
-    let res = match agent {
-        Some(a) => engine.warm_kv_cache_as(a, req).await,
-        None => engine.warm_kv_cache(req).await,
-    };
-    match res {
-        Ok(rep) => ok_payload(rep),
-        Err(err) => err_payload(err),
-    }
-}
-
-async fn handle_kv_stats(engine: &VaultEngine, query: Option<&str>) -> HttpTuple {
-    let model_id = match extract_query_param(query, "model_id") {
-        Some(raw) if !raw.trim().is_empty() => match ModelId::new(raw) {
-            Ok(m) => Some(m),
-            Err(err) => return err_payload(err),
-        },
-        _ => None,
-    };
-    match engine.kv_stats(model_id.as_ref()).await {
-        Ok(stats) => ok_payload(stats),
-        Err(err) => err_payload(err),
     }
 }
 
@@ -1243,42 +1110,6 @@ fn parse_json_body<T: DeserializeOwned>(body: &[u8]) -> std::result::Result<T, H
     })
 }
 
-fn extract_query_param(query: Option<&str>, key: &str) -> Option<String> {
-    let q = query?;
-    for pair in q.split('&') {
-        if let Some((k, v)) = pair.split_once('=') {
-            if k == key {
-                return Some(percent_decode(v));
-            }
-        }
-    }
-    None
-}
-
-fn percent_decode(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut idx = 0usize;
-    while idx < bytes.len() {
-        if bytes[idx] == b'%' && idx + 2 < bytes.len() {
-            if let Ok(hex_str) = std::str::from_utf8(&bytes[idx + 1..idx + 3]) {
-                if let Ok(val) = u8::from_str_radix(hex_str, 16) {
-                    out.push(val);
-                    idx += 3;
-                    continue;
-                }
-            }
-        } else if bytes[idx] == b'+' {
-            out.push(b' ');
-            idx += 1;
-            continue;
-        }
-        out.push(bytes[idx]);
-        idx += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 fn ok_payload<T: serde::Serialize>(val: T) -> HttpTuple {
     match serde_json::to_value(val) {
         Ok(v) => (200, "OK", v),
@@ -1355,10 +1186,7 @@ async fn read_http_request(stream: &mut TcpStream) -> std::io::Result<Option<Par
         return Ok(None);
     };
     let method = raw_method.to_ascii_uppercase();
-    let (path, query) = match raw_target.split_once('?') {
-        Some((p, q)) => (p.to_string(), Some(q.to_string())),
-        None => (raw_target.to_string(), None),
-    };
+    let path = raw_target.split('?').next().unwrap_or_default().to_string();
 
     let mut content_length: usize = 0;
     let mut headers = Vec::new();
@@ -1389,7 +1217,6 @@ async fn read_http_request(stream: &mut TcpStream) -> std::io::Result<Option<Par
     Ok(Some(ParsedHttpRequest {
         method,
         path,
-        query,
         headers,
         body,
     }))
@@ -1809,39 +1636,6 @@ mod tests {
             .unwrap();
         assert!(mcp_dyn.contains("SHA-256"));
         assert!(!mcp_dyn.contains("9988"));
-
-        let (code, _) = http_call_with_auth(
-            addr,
-            "POST",
-            "/v1/kv/warm",
-            Some(&reader_tok),
-            Some(r#"{"model_id":"llama-3.1-8b"}"#),
-        )
-        .await;
-        assert_eq!(code, 403);
-
-        let (code, warm_res) = http_call_with_auth(
-            addr,
-            "POST",
-            "/v1/kv/warm",
-            Some(&contrib_tok),
-            Some(r#"{"model_id":"llama-3.1-8b"}"#),
-        )
-        .await;
-        assert_eq!(code, 200);
-        assert!(warm_res["blocks_warmed"].as_u64().unwrap() >= 1);
-        assert!(warm_res["ttft_reduction_pct"].as_f64().unwrap() >= 80.0);
-
-        let (code, kv_stats) = http_call_with_auth(
-            addr,
-            "GET",
-            "/v1/kv/stats?model_id=llama-3.1-8b",
-            Some(&reader_tok),
-            None,
-        )
-        .await;
-        assert_eq!(code, 200);
-        assert!(kv_stats["persisted_blocks"].as_u64().unwrap() >= 1);
 
         let (code, _) =
             http_call_with_auth(addr, "POST", "/v1/git/sync", Some(&contrib_tok), Some("{}")).await;
