@@ -48,9 +48,9 @@ All production drivers in `crates/aether-adapters/Cargo.toml` are disabled by de
 
 ```toml
 [dependencies]
-muninn-aether-core = "0.1.0"
-muninn-aether-sdk = "0.1.0"
-muninn-aether-adapters = { version = "0.1.0", features = [
+muninn-aether-core = "0.2.0"
+muninn-aether-sdk = "0.2.0"
+muninn-aether-adapters = { version = "0.2.0", features = [
     "sqlite",
     "redis",
     "qdrant",
