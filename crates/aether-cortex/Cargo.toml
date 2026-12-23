@@ -16,13 +16,12 @@ categories.workspace = true
 muninn-aether-core = { path = "../aether-core", version = "0.1.0" }
 chrono.workspace = true
 petgraph.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-uuid.workspace = true
 
 [dev-dependencies]
+uuid.workspace = true
 muninn-aether-adapters = { path = "../aether-adapters" }
 async-trait.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
