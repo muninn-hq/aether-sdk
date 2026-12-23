@@ -1,9 +1,8 @@
 use std::collections::HashSet;
 
-use crate::embedder::ComputeDevice;
 use crate::types::RecallEntry;
 
-/// Default top-K RRF candidate slice evaluated by [`CrossEncoderReranker`].
+/// Default top-K RRF candidate slice evaluated by [`LexicalReranker`].
 pub const DEFAULT_RERANK_TOP_K: usize = 30;
 
 /// Second-stage reranker applied over top RRF recall candidates.
@@ -30,43 +29,31 @@ impl Reranker for NoopReranker {
     fn rerank(&self, _query: &str, _candidates: &mut [RecallEntry]) {}
 }
 
-/// Cross-interaction reranker scoring query-document term coverage, ordered phrase
+/// Lexical reranker (no model) scoring query-document term coverage, ordered phrase
 /// adjacency, and heading-path alignment over the top-`K` RRF candidates.
 #[derive(Debug, Clone)]
-pub struct CrossEncoderReranker {
-    id: String,
+pub struct LexicalReranker {
     top_k: usize,
-    device: ComputeDevice,
 }
 
-impl CrossEncoderReranker {
-    pub fn new(device: ComputeDevice) -> Self {
-        Self {
-            id: "cross-encoder-v1".to_string(),
-            top_k: DEFAULT_RERANK_TOP_K,
-            device,
-        }
-    }
-
+impl LexicalReranker {
     pub fn with_top_k(mut self, top_k: usize) -> Self {
         self.top_k = top_k.max(1);
         self
     }
-
-    pub fn device(&self) -> ComputeDevice {
-        self.device
-    }
 }
 
-impl Default for CrossEncoderReranker {
+impl Default for LexicalReranker {
     fn default() -> Self {
-        Self::new(ComputeDevice::Cpu)
+        Self {
+            top_k: DEFAULT_RERANK_TOP_K,
+        }
     }
 }
 
-impl Reranker for CrossEncoderReranker {
+impl Reranker for LexicalReranker {
     fn id(&self) -> &str {
-        &self.id
+        "lexical-v1"
     }
 
     fn top_k(&self) -> usize {
@@ -194,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn cross_encoder_promotes_exact_phrase_and_heading_match_under_50ms() {
+    fn lexical_reranker_promotes_exact_phrase_and_heading_match_under_50ms() {
         let mut candidates = Vec::new();
         // Top RRF entry only matches scattered keywords.
         candidates.push(make_entry(
@@ -219,7 +206,7 @@ mod tests {
             0.015,
         ));
 
-        let reranker = CrossEncoderReranker::default();
+        let reranker = LexicalReranker::default();
         let start = Instant::now();
         reranker.rerank("token rotation", &mut candidates);
         let elapsed = start.elapsed();

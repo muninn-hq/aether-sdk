@@ -28,7 +28,7 @@ use crate::kv::{
 };
 use crate::parser::{self, HotRules, IgnoreRules, ParsedNote, ParsedSection};
 use crate::prefix;
-use crate::reranker::{CrossEncoderReranker, Reranker};
+use crate::reranker::{LexicalReranker, Reranker};
 use crate::store::{to_memory_item, VaultStore};
 use crate::types::{
     Amu, AmuId, AmuKind, AmuStatus, CandidateId, ContentHash, DreamReport, InboxCheckbox,
@@ -75,7 +75,7 @@ impl VaultEngine {
         let reranker: Arc<dyn Reranker> = config
             .reranker_override
             .clone()
-            .unwrap_or_else(|| Arc::new(CrossEncoderReranker::default()));
+            .unwrap_or_else(|| Arc::new(LexicalReranker::default()));
         let kv_adapter: Arc<dyn KvCacheAdapter> = config
             .kv_adapter_override
             .clone()

@@ -189,7 +189,7 @@ export const HERO_MEMORY_MODES: Record<HeroMemoryModeId, HeroMemoryMode> = {
     badge: '[AETHER_RECALL_CONTEXT]',
     vaultSample: 'Playbooks/script-workflow.md',
     ruleHint: 'SQLite FTS5 + Vector + Wikilink PPR',
-    engineStage: 'CrossEncoderReranker · max 2/heading',
+    engineStage: 'LexicalReranker · max 2/heading',
     routeSummary: 'Token-budgeted sections retrieved by aether_recall.',
     clientTargets: [CURSOR, CLAUDE, CHATGPT, {label: 'Aether/Inbox.md', logo: '/img/aether-logo.svg'}],
     blocked: false,

@@ -52,10 +52,10 @@ rrf_score(id) = sum over lists containing id of (1.0 / (RRF_K + rank))
 
 When two lists contain different versions of the same `MemoryId`, `rrf` keeps the `MemoryItem` with the higher `version` and sorts descending by fused score (breaking ties deterministically by `MemoryId`).
 
-## Vault extensions (`authority_weight` and `CrossEncoderReranker`)
+## Vault extensions (`authority_weight` and `LexicalReranker`)
 
 `muninn-aether-vault` adapts the same `PersonalizedPageRank`, `graph_scores`, and `recall::rrf` primitives over local Obsidian notes and adds three vault-specific signals:
 
 1. **Three-way RRF.** `VaultStore::recall_bundle` gathers up to `32` FTS5 BM25 hits (`amus_fts` with `porter unicode61` tokenizer), up to `32` cosine vector hits (from `HashedNgramEmbedder`, `DenseSubwordEmbedder`, or `LocalGpuEmbedder`), and graph neighbors over `[[wikilinks]]` and `#tags`, then fuses all three lists via `recall::rrf`.
 2. **Authority weighting.** Each RRF score is multiplied by the AMU's `authority_weight` (`1.0` for `Profile`, `Rule`, `Decision`, and `Spec`, `0.6` for `Fleeting`, and `0.3` for sections where unchecked `- [ ]` task lines outnumber checked tasks plus prose lines).
-3. **Cross-encoder reranking.** `CrossEncoderReranker` evaluates the top `DEFAULT_RERANK_TOP_K` (`30`) entries in place without network calls, adding a bonus over four signals (`0.40 * token_coverage + 0.30 * ordered_bigram_ratio + 0.15 * phrase_bonus + 0.15 * heading_coverage`) scaled by `authority_weight.max(0.1) * 0.10`. Callers can substitute `NoopReranker` or a custom `Reranker` on `VaultConfig::with_reranker`.
+3. **Lexical reranking.** `LexicalReranker` evaluates the top `DEFAULT_RERANK_TOP_K` (`30`) entries in place without network calls, adding a bonus over four signals (`0.40 * token_coverage + 0.30 * ordered_bigram_ratio + 0.15 * phrase_bonus + 0.15 * heading_coverage`) scaled by `authority_weight.max(0.1) * 0.10`. Callers can substitute `NoopReranker` or a custom `Reranker` on `VaultConfig::with_reranker`.

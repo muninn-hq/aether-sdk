@@ -95,7 +95,7 @@ pub trait OutboundConnector: Send + Sync {
 | Trait | Methods | Built-in implementations |
 | --- | --- | --- |
 | `Embedder` | `id(&self)`, `dimensions(&self)`, `embed(&self, text)`, `device(&self)` | `HashedNgramEmbedder` (`256`-dim default), `DenseSubwordEmbedder` (`384`-dim default), `LocalGpuEmbedder` |
-| `Reranker` | `id(&self)`, `top_k(&self)`, `rerank(&self, query, candidates)` | `CrossEncoderReranker` (`DEFAULT_RERANK_TOP_K = 30`), `NoopReranker` |
+| `Reranker` | `id(&self)`, `top_k(&self)`, `rerank(&self, query, candidates)` | `LexicalReranker` (`DEFAULT_RERANK_TOP_K = 30`), `NoopReranker` |
 | `KvCacheAdapter` | `id`, `hydrate`, `warm_blocks`, `lookup_blocks`, `evict_blocks`, `stats` | `InMemoryKvCacheAdapter`, `VllmLmCacheHttpAdapter` |
 
 ## Orchestration APIs (`MemoryManager`, `Indexer`, `recall`, `VaultEngine`)

@@ -34,7 +34,7 @@ pub use kv::{
     DEFAULT_KV_BLOCK_TOKENS,
 };
 pub use mcp::McpServer;
-pub use reranker::{CrossEncoderReranker, NoopReranker, Reranker, DEFAULT_RERANK_TOP_K};
+pub use reranker::{LexicalReranker, NoopReranker, Reranker, DEFAULT_RERANK_TOP_K};
 pub use types::{
     estimate_tokens, Amu, AmuId, AmuKind, AmuStatus, ApprovedMirrorEntry, CandidateId, ContentHash,
     DbTarget, DreamReport, InboxCheckbox, InboxEntry, InboxReconcileReport, RecallEntry,
