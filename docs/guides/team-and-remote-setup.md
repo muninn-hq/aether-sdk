@@ -5,7 +5,7 @@ sidebar_position: 4
 # Share a vault with a team
 
 Run `aether-mcp` as an authenticated gateway, give each agent its own scoped key, and keep a shared Git vault in sync.
-For the Rust API behind these steps, see [Part 5 of the learning series](../series/05-team-git-auth-and-kv-warming.md).
+For the Rust API behind these steps, see [Part 5 of the learning series](../series/05-team-git-and-auth.md).
 
 ## Start an authenticated server
 
@@ -68,8 +68,3 @@ curl -sS -X POST http://127.0.0.1:4771/v1/git/sync \
 
 The sync ignores `.aether/` and plugin `data.json`, fetches and merges, resolves conflicts in `Aether/Inbox.md` and `Aether/Compiled/Approved.md` automatically (approved wins over rejected, rejected over pending), skips notes that still contain conflict markers, then commits and optionally pushes.
 Your vault needs to be a Git repository with a remote such as `origin`.
-
-## Optional: warm a GPU KV cache
-
-If you run vLLM or SGLang, start `aether-mcp` with `--kv-endpoint` and `--kv-model`, turn on **Enable GPU KV-cache warming** in AMC, and run **Warm GPU KV cache**.
-See [Part 5, step 5](../series/05-team-git-auth-and-kv-warming.md) for the request and response fields.

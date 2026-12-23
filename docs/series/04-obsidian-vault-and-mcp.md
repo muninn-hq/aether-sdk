@@ -184,4 +184,4 @@ Run **Trigger dream pass** from the Obsidian Command Palette (or send `curl -sS 
 
 Check overall vault health anytime with `GET http://127.0.0.1:14771/v1/status`.
 
-**Next in series.** Continue to [Part 5: Team Git Sync, Scoped Auth & GPU KV Warming](./05-team-git-auth-and-kv-warming.md).
+**Next in series.** Continue to [Part 5: Team Git Sync, Scoped Auth & Obsidian](./05-team-git-and-auth.md).

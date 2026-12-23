@@ -41,13 +41,13 @@ flowchart LR
 
 Aether is also a model-free Rust SDK (`muninn-aether-*`) for record durability, vector search, temporal knowledge graphs, and prefix-cache-friendly MCP serving.
 
-- **Learning series.** Five tutorials from [your first memory](series/01-quickstart-first-memory.md) to [team Git sync and KV warming](series/05-team-git-auth-and-kv-warming.md).
+- **Learning series.** Five tutorials from [your first memory](series/01-quickstart-first-memory.md) to [team Git sync and scoped auth](series/05-team-git-and-auth.md).
 - **[Usage guide](sdk/usage.md)** and **[memory model](sdk/memory.md).** Snippets across all five SDK levels.
 - **[Crates, traits and APIs](sdk/crates-and-apis.md)**, **[storage backends and flags](sdk/storage-backends-and-flags.md)**, and **[observability](sdk/observability.md).**
 
 ## Concepts and architecture
 
-- **[Concepts overview](concepts/index.md).** The model-free, pieces-first design, scopes and tiers, hybrid recall, and KV-cache layout.
+- **[Concepts overview](concepts/index.md).** The model-free, pieces-first design, scopes and tiers, hybrid recall, and prompt-prefix caching.
 - **[Architecture and ADRs](architecture/index.md).** Design records for the SDK, connectors, hardening, and the vault server.
 
 ## Project

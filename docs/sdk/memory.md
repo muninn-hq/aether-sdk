@@ -73,9 +73,3 @@ Aether treats the **`RecordStore`** as the durable source of truth and keeps **`
 - `VaultEngine::git_sync` ensures `.gitignore` ignores `.aether/`, runs `git fetch` and `git merge --no-commit`, redacts any credential userinfo in `GitSyncReport` via `redact_url_userinfo`, and optionally commits and pushes merged state.
 - Human notes containing unresolved Git conflict markers (`<<<<<<<`, `=======`, `>>>>>>>` outside fenced code blocks) are skipped during re-indexing so prior valid SQLite AMUs stay active until the human resolves the conflict.
 - Conflicts in `Aether/Inbox.md` and `Aether/Compiled/Approved.md` are resolved deterministically by a join-semilattice keyed on `CandidateId` (`Approved > Rejected > Pending`) combined with local SQLite decision state.
-
-### GPU KV-Tensor Warming & Eviction (`kv_cache_blocks`)
-
-- `kv.rs` partitions `static_prefix` into chained PagedAttention prefix blocks (`KvBlockHash::paged_chained`) and `WARM`/`COLD` AMUs into CacheBlend chunks (`KvBlockHash::cache_blend`) across `GpuHbm`, `HostDram`, and `NvmeSsd`.
-- `InMemoryKvCacheAdapter` tracks tiered capacity with LRU demotion (`GpuHbm -> HostDram -> NvmeSsd`), while `VllmLmCacheHttpAdapter` pushes warming payloads over HTTP (`LmCacheControl` or `OpenAiPrefill`) with offline fallback.
-- Block metadata persists in SQLite (`kv_cache_blocks`), rehydrates on `VaultEngine::open`, surfaces reuse hints in `RecallResponse::kv_hint` (and MCP `structuredContent.kv_hint`), and evicts affected hashes atomically whenever AMUs are modified, removed, or superseded.

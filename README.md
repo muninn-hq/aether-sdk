@@ -67,7 +67,7 @@ Start with a raw connector or adopt the full facade. Every higher level is built
 | **`muninn-aether-cortex`** | Composable [`Indexer`](crates/aether-cortex/src/indexer.rs) sync engine, [`PersonalizedPageRank`](crates/aether-cortex/src/ppr.rs) + `graph_scores`, and [`recall`](crates/aether-cortex/src/recall.rs) retrieval & RRF primitives. |
 | **`muninn-aether-adapters`** | `InMemoryBackend` (`in_memory` with `FaultPoint` injection), middleware decorators, reusable [`contract`](crates/aether-adapters/src/contract.rs) test suite (`contract-suite`), and 7 backend drivers. |
 | **`muninn-aether-sdk`** | Public `MemoryManager` / `MemoryManagerBuilder` composition root, runnable examples, and optional OpenTelemetry OTLP preset (`otel`). |
-| **`muninn-aether-vault`** | Obsidian-native vault daemon (`VaultEngine`), SQLite WAL (schema `v3`) + FTS5 + `PersonalizedPageRank` + `LexicalReranker` recall, `DenseSubwordEmbedder`, `.aetherhot` / `.aetherignore` path rules, `dream_watermarks` consolidation, `Aether/Inbox.md` -> `Aether/Compiled/Approved.md` mirror, per-agent scoped API keys, Git team sync with monotonic lattice reconciliation, vLLM/SGLang + LMCache KV-tensor warming, authenticated `ControlPlaneServer` (with `GET /v1/openapi.json`), and `aether-mcp` (`--init`, `--install-clients`, `doctor`, `--http-only`, scoped `stdio` MCP). |
+| **`muninn-aether-vault`** | Obsidian-native vault daemon (`VaultEngine`), SQLite WAL (schema `v3`) + FTS5 + `PersonalizedPageRank` + `LexicalReranker` recall, `DenseSubwordEmbedder`, `.aetherhot` / `.aetherignore` path rules, `dream_watermarks` consolidation, `Aether/Inbox.md` -> `Aether/Compiled/Approved.md` mirror, per-agent scoped API keys, Git team sync with monotonic lattice reconciliation, authenticated `ControlPlaneServer` (with `GET /v1/openapi.json`), and `aether-mcp` (`--init`, `--install-clients`, `doctor`, `--http-only`, scoped `stdio` MCP). |
 
 ---
 
@@ -177,7 +177,7 @@ cargo run -p muninn-aether-vault --bin aether-mcp -- \
 cargo run -p muninn-aether-vault --bin aether-mcp -- \
   --vault /path/to/obsidian-vault --http-addr 127.0.0.1:14771 --http-only
 
-# 3. Team gateway mode with bearer authentication, scoped stdio MCP, and vLLM/LMCache KV warming
+# 3. Team gateway mode with bearer authentication and scoped stdio MCP
 cargo run -p muninn-aether-vault --bin aether-mcp -- \
   --vault /path/to/team-obsidian-vault \
   --db /path/to/aether.sqlite \
@@ -185,12 +185,10 @@ cargo run -p muninn-aether-vault --bin aether-mcp -- \
   --http-addr 0.0.0.0:4771 \
   --require-auth \
   --bootstrap-admin-key "$AETHER_BOOTSTRAP_ADMIN_KEY" \
-  --api-key "$AETHER_API_KEY" \
-  --kv-endpoint http://127.0.0.1:8000 \
-  --kv-model llama-3.1-8b
+  --api-key "$AETHER_API_KEY"
 ```
 
-See the [Vault & MCP Architecture](docs/architecture/m1-vault-mcp-rationale.md), [Memory Model](docs/sdk/memory.md), and [Usage Guide](docs/sdk/usage.md) for frontmatter tiers, `.aetherhot`, `.aetherignore`, `Aether/Inbox.md` approvals, Git team sync, scoped API keys, KV-cache warming, OpenAPI discovery, and the Obsidian companion plugin.
+See the [Vault & MCP Architecture](docs/architecture/m1-vault-mcp-rationale.md), [Memory Model](docs/sdk/memory.md), and [Usage Guide](docs/sdk/usage.md) for frontmatter tiers, `.aetherhot`, `.aetherignore`, `Aether/Inbox.md` approvals, Git team sync, scoped API keys, OpenAPI discovery, and the Obsidian companion plugin.
 
 ### 4. Run Live Docker Verification (Optional)
 

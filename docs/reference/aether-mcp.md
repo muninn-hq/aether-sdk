@@ -26,8 +26,6 @@ Output is plain text when it is piped, when `NO_COLOR` is set, or when `TERM` is
 | `--require-auth` | `AETHER_REQUIRE_AUTH` (`1`, `true`, `yes`) | `false` | Requires `Authorization: Bearer aek_<hex>` and allows non-loopback HTTP binds |
 | `--bootstrap-admin-key <key>` | `AETHER_BOOTSTRAP_ADMIN_KEY` | None | Ensures an `Admin` key for `AgentId` `"bootstrap-admin"` exists in SQLite |
 | `--api-key <key>` | `AETHER_API_KEY` | None | Binds the `stdio` MCP session (or `--init` `data.json` / `mcp.json`) to a validated `ScopedApiKey` |
-| `--kv-endpoint <url>` | `AETHER_KV_ENDPOINT` | None | Attaches `VllmLmCacheHttpAdapter` targeting an `http://` inference endpoint |
-| `--kv-model <id>` | `AETHER_KV_MODEL` | None | Sets `VaultConfig::default_kv_model` (`ModelId`) for recall `kv_hint` metadata |
 
 ### Subcommands and container image
 
@@ -89,9 +87,8 @@ Scoped sessions require the `Reader` role or higher.
 | `max_tokens` | `integer` | No | `1500` | Strict positive token ceiling across `static_prefix` and `dynamic_context` |
 | `include_hot_profile` | `boolean` | No | `true` | Includes deterministic `[AETHER_HOT_PROFILE]` prefix block |
 | `structured` | `boolean` | No | `false` | When `true`, `content[0].text` contains JSON instead of formatted text |
-| `kv_model` | `string` | No | `default_kv_model` | Target `ModelId` for attaching `kv_hint` block reuse metadata |
 
-`structuredContent` is always included on success with fields `static_prefix`, `dynamic_context`, `prefix_hash`, `static_prefix_tokens`, `dynamic_tokens`, `tokens_used`, and optional `kv_hint`.
+`structuredContent` is always included on success with fields `static_prefix`, `dynamic_context`, `prefix_hash`, `static_prefix_tokens`, `dynamic_tokens`, and `tokens_used`.
 
 ### `aether_stage_memory`
 
