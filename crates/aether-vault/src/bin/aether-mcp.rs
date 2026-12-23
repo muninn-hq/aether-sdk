@@ -85,6 +85,9 @@ async fn main() -> Result<()> {
         print!("{}", cli::completions_script(shell));
         return Ok(());
     }
+    if let Some(warning) = raw.retired_flags_warning() {
+        eprintln!("{warning}");
+    }
     let parsed = parse_cli_args(&args)?;
     match parsed.mode {
         RunMode::Init => run_init(&parsed),
@@ -2196,6 +2199,31 @@ mod tests {
             .err()
             .expect("--help must not start the server");
         assert!(err.to_string().contains("Usage"), "got: {err}");
+    }
+
+    #[test]
+    fn retired_kv_flags_still_start_with_a_warning() {
+        let argv = args(&[
+            "aether-mcp",
+            "--vault",
+            "/v",
+            "--kv-endpoint",
+            "http://127.0.0.1:8000",
+            "--kv-model",
+            "m",
+        ]);
+        let parsed = parse_cli_args_with_env(&argv, |_| None).expect("old configs keep working");
+        assert_eq!(parsed.mode, RunMode::StdioMcp);
+
+        let raw = cli::RawCli::try_parse_from(&argv).expect("parse");
+        assert!(raw.retired_flags_warning().is_some());
+        let clean = cli::RawCli::try_parse_from(["aether-mcp"]).expect("parse");
+        assert!(clean.retired_flags_warning().is_none());
+
+        let help = cli::RawCli::try_parse_from(["aether-mcp", "--help"])
+            .expect_err("help exits early")
+            .to_string();
+        assert!(!help.contains("--kv-"));
     }
 
     #[test]
