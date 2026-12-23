@@ -1,6 +1,6 @@
 # Crates, Traits & API Reference
 
-This reference lists the workspace crates, validated newtypes, trait contracts, orchestration methods, and error variants across Project Aether (`0.1.0`, Rust `1.89`, `edition = "2021"`).
+This reference lists the workspace crates, validated newtypes, trait contracts, orchestration methods, and error variants across Project Aether (`0.2.0`, Rust `1.89`, `edition = "2021"`).
 
 ## Workspace crates
 

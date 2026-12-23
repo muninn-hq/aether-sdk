@@ -54,7 +54,7 @@ Enable the `otel` feature on `muninn-aether-sdk` to use the built-in OTLP gRPC p
 
 ```toml
 [dependencies]
-muninn-aether-sdk = { version = "0.1.0", features = ["otel"] }
+muninn-aether-sdk = { version = "0.2.0", features = ["otel"] }
 ```
 
 In your application entrypoint:

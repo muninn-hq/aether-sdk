@@ -30,8 +30,8 @@ Create a new binary crate, or add these dependencies to an existing `Cargo.toml`
 
 ```toml
 [dependencies]
-muninn-aether-core = "0.1.0"
-muninn-aether-adapters = "0.1.0"
+muninn-aether-core = "0.2.0"
+muninn-aether-adapters = "0.2.0"
 serde_json = "1.0"
 tokio = { version = "1.40", features = ["macros", "rt-multi-thread"] }
 ```
