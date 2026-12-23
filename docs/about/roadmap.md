@@ -38,10 +38,10 @@ Architecture decisions live in the [pieces-first SDK design](../architecture/sdk
 - Implemented single-file SQLite WAL storage (`vault_files`, `amus`, `amus_fts`, `amu_edges`, `self_write_ledger`, `staged_candidates`), hybrid FTS5 + 256-dim `HashedNgramEmbedder` + `PersonalizedPageRank` RRF recall, deterministic `[AETHER_HOT_PROFILE]` prefix packing (`HOT_PROFILE_MAX_TOKENS = 2000`), and atomic `Aether/Inbox.md` staging and reconciliation.
 - Exposed `McpServer` over newline-delimited JSON-RPC 2.0 (`initialize`, `ping`, `tools/list`, `tools/call`) with `aether_recall`, `aether_stage_memory`, and `aether_inspect_source`.
 
-### Milestone 2 - Compiled Mirror, GPU/Dense Reranking, Dream Worker & Obsidian Companion (Completed 2026-11-18)
+### Milestone 2 - Compiled Mirror, Dense Embedding, Reranking, Dream Worker & Obsidian Companion (Completed 2026-11-18)
 
 - Added `Aether/Compiled/Approved.md` read-only compiled mirror for `[x]` approved Inbox candidates with `aether_inspect_source` provenance support and `vault_meta` dimension-aware auto-reindexing (synchronous up to `DEFAULT_SYNC_REINDEX_THRESHOLD = 5000` AMUs, asynchronous `amus_shadow_embeddings` swap above threshold).
-- Exposed public `Embedder` (`HashedNgramEmbedder`, `DenseSubwordEmbedder`, `LocalGpuEmbedder` with automatic fallback) and `Reranker` (`LexicalReranker` top-`30` RRF reranking, `NoopReranker`) traits configurable on `VaultConfig`.
+- Exposed public `Embedder` (`HashedNgramEmbedder`, `DenseSubwordEmbedder`) and `Reranker` (`LexicalReranker` top-`30` RRF reranking, `NoopReranker`) traits configurable on `VaultConfig`.
 - Extended `RecallResponse` and `aether_recall` with `static_prefix` / `dynamic_context` separation (`structured: true` and `structuredContent`).
 - Added incremental Daily Note Dream consolidation (`VaultEngine::run_dream_pass`, `dream_watermarks`, and temporal contradiction detection into `supersedes_amu_id`).
 - Added loopback-only `ControlPlaneServer` (`GET /v1/status`, `GET /v1/inbox`, `POST /v1/inbox/decide`, `POST /v1/inbox/reconcile`, `POST /v1/dream`, `POST /v1/sync`, `--http-addr` / `AETHER_HTTP_ADDR`) and the TypeScript `obsidian-aether-plugin` companion plugin.

@@ -20,8 +20,7 @@ pub use auth::{
     ScopedApiKey,
 };
 pub use embedder::{
-    ComputeDevice, DenseSubwordEmbedder, Embedder, GpuEmbedderConfig, HashedNgramEmbedder,
-    LocalGpuEmbedder, DEFAULT_DENSE_EMBED_DIM, DEFAULT_EMBED_DIM,
+    DenseSubwordEmbedder, Embedder, HashedNgramEmbedder, DEFAULT_DENSE_EMBED_DIM, DEFAULT_EMBED_DIM,
 };
 pub use engine::VaultEngine;
 pub use git::{GitSyncOptions, GitSyncReport};
