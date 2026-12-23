@@ -96,7 +96,6 @@ pub(crate) fn format_recall_response(
         dynamic_tokens,
         tokens_used,
         prefix_hash,
-        kv_hint: None,
     }
 }
 
