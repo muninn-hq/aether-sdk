@@ -55,7 +55,8 @@ Output is plain text when it is piped, when `NO_COLOR` is set, or when `TERM` is
 
 Only the `aether-vault` entry is written, so other servers and settings in the file stay as they are, and clients you did not select are not touched.
 When a client already has an `aether-vault` entry, the command, `--vault`, `--watch-ms`, and every flag you pass on this run are updated.
-Other keys and `env` variables in the entry, such as `AETHER_API_KEY`, are kept, and so are `--api-key`, `--kv-endpoint`, and `--kv-model` unless you pass new values.
+Other keys and `env` variables in the entry, such as `AETHER_API_KEY`, are kept, and so is `--api-key` unless you pass a new value.
+The retired `--kv-endpoint` and `--kv-model` flags are removed from the entry. The server ignores them and prints a warning.
 `--db` is kept only while the vault stays the same, because it names that vault's index.
 A client whose entry is already up to date is not rewritten.
 

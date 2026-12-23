@@ -558,7 +558,7 @@ fn merge_mcp_server_into_config(
 
 /// Flags of an existing `aether-vault` entry that are kept when this run does not pass them.
 /// `--db` names one vault's index, so it is kept only while the vault stays the same.
-const KEPT_ENTRY_FLAGS: [&str; 4] = ["--db", "--api-key", "--kv-endpoint", "--kv-model"];
+const KEPT_ENTRY_FLAGS: [&str; 2] = ["--db", "--api-key"];
 
 /// The `flag value` or `flag=value` arguments for the first `flag` in `args`.
 fn flag_args(args: &[Value], flag: &str) -> Vec<Value> {
@@ -1990,7 +1990,8 @@ mod tests {
             "env": { "AETHER_API_KEY": "aek_in_env", "RUST_LOG": "debug" }
         });
 
-        // A new vault: setup's own flags change, user flags stay, the old vault's --db goes.
+        // A new vault: setup's own flags change, user flags stay, the old vault's --db
+        // and the retired --kv-* flags go.
         let other_vault = json!({ "command": "/new/aether-mcp", "args": ["--vault", "/vault-b"] });
         assert_eq!(
             merge_aether_entry(&existing, &other_vault),
@@ -1998,8 +1999,7 @@ mod tests {
                 "type": "stdio",
                 "command": "/new/aether-mcp",
                 "args": [
-                    "--vault", "/vault-b", "--api-key", "aek_in_args",
-                    "--kv-endpoint", "http://127.0.0.1:8000", "--kv-model=llama-3.1-8b"
+                    "--vault", "/vault-b", "--api-key", "aek_in_args"
                 ],
                 "env": { "AETHER_API_KEY": "aek_in_env", "RUST_LOG": "debug" }
             })
@@ -2008,7 +2008,7 @@ mod tests {
         // The same vault keeps --db, and values passed on this run win.
         let same_vault = json!({
             "command": "/new/aether-mcp",
-            "args": ["--vault", "/vault-a", "--watch-ms", "0", "--kv-model", "qwen"],
+            "args": ["--vault", "/vault-a", "--watch-ms", "0"],
             "env": { "AETHER_API_KEY": "aek_new" }
         });
         let merged = merge_aether_entry(&existing, &same_vault);
@@ -2019,14 +2019,10 @@ mod tests {
                 "/vault-a",
                 "--watch-ms",
                 "0",
-                "--kv-model",
-                "qwen",
                 "--db",
                 "/vault-a/custom.sqlite",
                 "--api-key",
-                "aek_in_args",
-                "--kv-endpoint",
-                "http://127.0.0.1:8000"
+                "aek_in_args"
             ])
         );
         assert_eq!(
