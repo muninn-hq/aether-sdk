@@ -197,6 +197,7 @@ Spin up the local backing stores with [`scripts/dev-infra.sh`](scripts/dev-infra
 ```bash
 cp .env.example .env
 ./scripts/dev-infra.sh up
+set -a; source .env; set +a
 
 # Run live provider contract tests and multi-backend MemoryManager E2E tests
 cargo test -p muninn-aether-adapters --all-features -- --ignored --test-threads=1
