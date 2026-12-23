@@ -16,22 +16,6 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
 export const DEFAULT_CONTROL_PLANE_URL = 'http://127.0.0.1:14771';
 
-/**
- * Validates that the companion control-plane URL points strictly to loopback HTTP.
- */
-export function assertLoopbackBaseUrl(rawUrl: string): string {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'http:') {
-    throw new Error(`Aether control plane requires http:// loopback URL (got ${parsed.protocol})`);
-  }
-  if (!LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
-    throw new Error(
-      `Aether control plane must bind strictly to loopback, refusing host "${parsed.hostname}"`,
-    );
-  }
-  return parsed.origin;
-}
-
 export interface BaseUrlValidationOptions {
   apiKey?: string;
   allowInsecureRemoteHttp?: boolean;

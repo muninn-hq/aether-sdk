@@ -13,7 +13,7 @@ import {
   validateRelease,
   verifyReleaseDirectory,
 } from '../scripts/verify-release.mjs';
-import {AetherControlClient, assertControlPlaneBaseUrl, assertLoopbackBaseUrl} from '../src/api.ts';
+import {AetherControlClient, assertControlPlaneBaseUrl} from '../src/api.ts';
 import {
   ObsidianDesktopAdapter,
   PathDebouncer,
@@ -96,10 +96,10 @@ describe('Aether Obsidian Companion Plugin', () => {
   });
 
   it('enforces loopback URLs and rejects remote hosts', () => {
-    assert.equal(assertLoopbackBaseUrl('http://127.0.0.1:14771'), 'http://127.0.0.1:14771');
-    assert.equal(assertLoopbackBaseUrl('http://localhost:14771'), 'http://localhost:14771');
-    assert.throws(() => assertLoopbackBaseUrl('http://192.168.1.50:14771'));
-    assert.throws(() => assertLoopbackBaseUrl('https://127.0.0.1:14771'));
+    assert.equal(assertControlPlaneBaseUrl('http://127.0.0.1:14771'), 'http://127.0.0.1:14771');
+    assert.equal(assertControlPlaneBaseUrl('http://localhost:14771'), 'http://localhost:14771');
+    assert.throws(() => assertControlPlaneBaseUrl('http://192.168.1.50:14771'));
+    assert.throws(() => assertControlPlaneBaseUrl('https://127.0.0.1:14771'));
     assert.throws(() => new AetherControlClient('http://example.com:14771'));
   });
 
