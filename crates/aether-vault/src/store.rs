@@ -129,6 +129,8 @@ CREATE TABLE IF NOT EXISTS agent_api_keys (
 );
 CREATE INDEX IF NOT EXISTS idx_agent_api_keys_agent ON agent_api_keys (agent_id);
 
+-- Left behind by the KV-cache warming feature shipped up to 0.1.3.
+DROP TABLE IF EXISTS kv_cache_blocks;
 ";
 
 #[derive(Clone)]

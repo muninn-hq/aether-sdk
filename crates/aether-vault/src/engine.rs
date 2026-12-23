@@ -2446,6 +2446,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn open_drops_retired_kv_table_and_keeps_other_data() {
+        let vault = TempVault::new();
+        vault.write("Arch/DB.md", "# Schema\nUse SQLite WAL mode.\n");
+        let db = vault.root.join(".aether/aether.sqlite");
+        let first = VaultEngine::open(VaultConfig::new(&vault.root))
+            .await
+            .unwrap();
+        let amus = first.status().await.unwrap().active_amus;
+        assert!(amus > 0);
+        first.shutdown().await.unwrap();
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE kv_cache_blocks (block_hash TEXT, amu_id TEXT);
+                 CREATE INDEX idx_kv_blocks_amu ON kv_cache_blocks (amu_id);
+                 INSERT INTO kv_cache_blocks VALUES ('h', 'a');",
+            )
+            .unwrap();
+
+        let reopened = VaultEngine::open(VaultConfig::new(&vault.root))
+            .await
+            .unwrap();
+        assert_eq!(reopened.status().await.unwrap().active_amus, amus);
+        reopened.shutdown().await.unwrap();
+        let left: i64 = rusqlite::Connection::open(&db)
+            .unwrap()
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE tbl_name = 'kv_cache_blocks'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+
+    #[tokio::test]
     async fn push_vault_changes_never_deletes_private_notes_from_disk_via_deleted_paths() {
         let vault = TempVault::new();
         let note = vault.root.join("Personal/Diary.md");
