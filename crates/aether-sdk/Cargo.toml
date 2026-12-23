@@ -32,9 +32,9 @@ live-docker = [
 ]
 
 [dependencies]
-muninn-aether-core = { path = "../aether-core", version = "0.1.0" }
-muninn-aether-cortex = { path = "../aether-cortex", version = "0.1.0" }
-muninn-aether-adapters = { path = "../aether-adapters", version = "0.1.0" }
+muninn-aether-core = { path = "../aether-core", version = "0.2.0" }
+muninn-aether-cortex = { path = "../aether-cortex", version = "0.2.0" }
+muninn-aether-adapters = { path = "../aether-adapters", version = "0.2.0" }
 chrono.workspace = true
 tokio.workspace = true
 tracing.workspace = true
