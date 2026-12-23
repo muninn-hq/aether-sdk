@@ -56,14 +56,6 @@ pub struct RawCli {
     #[arg(long, global = true, value_name = "KEY")]
     pub api_key: Option<String>,
 
-    /// Inference endpoint for GPU KV-cache warming [env: AETHER_KV_ENDPOINT]
-    #[arg(long, global = true, value_name = "URL")]
-    pub kv_endpoint: Option<String>,
-
-    /// Default model id for KV-cache hints [env: AETHER_KV_MODEL]
-    #[arg(long, global = true, value_name = "ID")]
-    pub kv_model: Option<String>,
-
     #[command(subcommand)]
     pub command: Option<Command>,
 }

@@ -17,8 +17,7 @@ use std::time::Duration;
 use clap::Parser;
 use muninn_aether_core::{AetherError, Result};
 use muninn_aether_vault::{
-    AgentId, ApiKeySecret, ControlPlaneServer, KvCacheAdapter, McpServer, ModelId, VaultConfig,
-    VaultEngine, VllmLmCacheConfig, VllmLmCacheHttpAdapter,
+    AgentId, ApiKeySecret, ControlPlaneServer, McpServer, VaultConfig, VaultEngine,
 };
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
@@ -55,8 +54,6 @@ struct CliArgs {
     require_auth: bool,
     bootstrap_admin_key: Option<ApiKeySecret>,
     api_key: Option<ApiKeySecret>,
-    kv_endpoint: Option<String>,
-    kv_model: Option<ModelId>,
     plugin_dir: Option<PathBuf>,
     install_clients: bool,
     vault_explicit: bool,
@@ -125,15 +122,6 @@ async fn run_server(parsed: CliArgs) -> Result<()> {
     if let Some(db) = parsed.db_path {
         config = config.with_db_path(db);
     }
-    if let Some(endpoint) = parsed.kv_endpoint {
-        let adapter: Arc<dyn KvCacheAdapter> = Arc::new(VllmLmCacheHttpAdapter::new(
-            VllmLmCacheConfig::new(endpoint),
-        ));
-        config = config.with_kv_adapter(adapter);
-    }
-    if let Some(model) = parsed.kv_model {
-        config = config.with_default_kv_model(model);
-    }
 
     let engine = Arc::new(VaultEngine::open(config).await?);
     if let Some(ref secret) = parsed.bootstrap_admin_key {
@@ -201,13 +189,8 @@ fn init_vault_plugin(parsed: &CliArgs, cwd: &Path, executable: &Path) -> Result<
     let copied_styles_css = copy_plugin_file(source_dir.as_deref(), &plugin_dest, "styles.css")?;
 
     let endpoint_url = endpoint_url_from_http_addr(parsed.http_addr);
-    let data_json_path = write_plugin_data_json(
-        &plugin_dest,
-        &endpoint_url,
-        parsed.api_key.as_ref(),
-        parsed.kv_endpoint.as_deref(),
-        parsed.kv_model.as_ref(),
-    )?;
+    let data_json_path =
+        write_plugin_data_json(&plugin_dest, &endpoint_url, parsed.api_key.as_ref())?;
 
     let mcp_config = build_mcp_json_snippet(parsed, &resolved_vault, cwd, executable);
 
@@ -286,8 +269,6 @@ fn write_plugin_data_json(
     plugin_dest: &Path,
     endpoint_url: &str,
     api_key: Option<&ApiKeySecret>,
-    kv_endpoint: Option<&str>,
-    kv_model: Option<&ModelId>,
 ) -> Result<PathBuf> {
     let data_path = plugin_dest.join("data.json");
     let mut settings = if data_path.is_file() {
@@ -321,15 +302,6 @@ fn write_plugin_data_json(
     } else if !settings.contains_key("apiKey") {
         settings.insert("apiKey".to_string(), Value::String(String::new()));
     }
-    if let Some(ep) = kv_endpoint {
-        settings.insert("kvEndpoint".to_string(), Value::String(ep.to_string()));
-    }
-    if let Some(model) = kv_model {
-        settings.insert(
-            "kvModel".to_string(),
-            Value::String(model.as_str().to_string()),
-        );
-    }
 
     let mut rendered = serde_json::to_string_pretty(&Value::Object(settings))?;
     rendered.push('\n');
@@ -343,8 +315,6 @@ fn default_plugin_settings_map() -> Map<String, Value> {
     map.insert("syncDebounceMs".to_string(), json!(1500));
     map.insert("autoPullIntervalSec".to_string(), json!(0));
     map.insert("runDreamOnPush".to_string(), json!(false));
-    map.insert("kvEndpoint".to_string(), json!(""));
-    map.insert("kvModel".to_string(), json!(""));
     map
 }
 
@@ -382,14 +352,6 @@ fn build_mcp_json_snippet(
     if let Some(ms) = parsed.watch_ms_explicit {
         mcp_args.push("--watch-ms".to_string());
         mcp_args.push(ms.to_string());
-    }
-    if let Some(ref ep) = parsed.kv_endpoint {
-        mcp_args.push("--kv-endpoint".to_string());
-        mcp_args.push(ep.clone());
-    }
-    if let Some(ref model) = parsed.kv_model {
-        mcp_args.push("--kv-model".to_string());
-        mcp_args.push(model.as_str().to_string());
     }
 
     let mut server = Map::new();
@@ -893,8 +855,6 @@ where
         .is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes"));
     let mut bootstrap_raw = env("AETHER_BOOTSTRAP_ADMIN_KEY");
     let mut api_key_raw = env("AETHER_API_KEY");
-    let mut kv_endpoint = env("AETHER_KV_ENDPOINT");
-    let mut kv_model_raw = env("AETHER_KV_MODEL");
     let plugin_dir = env("AETHER_PLUGIN_DIR").map(PathBuf::from);
 
     let raw = cli::RawCli::try_parse_from(args)
@@ -911,8 +871,6 @@ where
     http_addr_raw = raw.http_addr.or(http_addr_raw);
     bootstrap_raw = raw.bootstrap_admin_key.or(bootstrap_raw);
     api_key_raw = raw.api_key.or(api_key_raw);
-    kv_endpoint = raw.kv_endpoint.or(kv_endpoint);
-    kv_model_raw = raw.kv_model.or(kv_model_raw);
     require_auth |= raw.require_auth;
     let (http_only, init, install_clients) = (raw.http_only, raw.init, raw.install_clients);
     let doctor = matches!(raw.command, Some(cli::Command::Doctor));
@@ -1004,7 +962,6 @@ where
         .as_deref()
         .map(ApiKeySecret::parse)
         .transpose()?;
-    let kv_model = kv_model_raw.as_deref().map(ModelId::new).transpose()?;
 
     let watch = if watch_ms == 0 {
         None
@@ -1021,8 +978,6 @@ where
         require_auth,
         bootstrap_admin_key,
         api_key,
-        kv_endpoint,
-        kv_model,
         plugin_dir,
         install_clients,
         vault_explicit,
@@ -1742,7 +1697,7 @@ mod tests {
     }
 
     #[test]
-    fn init_vault_forwards_optional_db_and_kv_flags_and_rejects_corrupt_data_json() {
+    fn init_vault_forwards_optional_db_flag_and_rejects_corrupt_data_json() {
         let vault = tempfile::tempdir().expect("create temp vault");
         let cwd = tempfile::tempdir().expect("create temp cwd");
         let vault_str = vault.path().to_str().expect("utf8 path");
@@ -1755,22 +1710,12 @@ mod tests {
                 vault_str,
                 "--db",
                 "custom.sqlite",
-                "--kv-endpoint",
-                "http://127.0.0.1:8000",
-                "--kv-model",
-                "llama-3.1-8b",
             ]),
             |_| None,
         )
         .expect("parse optional flags");
         let report = init_vault_plugin(&parsed, cwd.path(), Path::new("aether-mcp"))
             .expect("init with optional flags");
-
-        let data: Value =
-            serde_json::from_str(&fs::read_to_string(&report.data_json_path).expect("read data"))
-                .expect("parse data.json");
-        assert_eq!(data["kvEndpoint"], "http://127.0.0.1:8000");
-        assert_eq!(data["kvModel"], "llama-3.1-8b");
 
         let expected_vault = fs::canonicalize(vault.path())
             .expect("canonical vault")
@@ -1779,16 +1724,7 @@ mod tests {
         let expected_db = cwd.path().join("custom.sqlite").display().to_string();
         assert_eq!(
             report.mcp_config["mcpServers"]["aether-vault"]["args"],
-            json!([
-                "--vault",
-                expected_vault,
-                "--db",
-                expected_db,
-                "--kv-endpoint",
-                "http://127.0.0.1:8000",
-                "--kv-model",
-                "llama-3.1-8b"
-            ])
+            json!(["--vault", expected_vault, "--db", expected_db,])
         );
 
         fs::write(&report.data_json_path, "{not-valid-json").expect("corrupt data.json");
