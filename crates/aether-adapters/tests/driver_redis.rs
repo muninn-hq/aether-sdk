@@ -9,7 +9,8 @@ use muninn_aether_core::{
     AetherError, ConnectorHealth, CreateOutcome, MemoryId, MemoryInput, MemoryItem, MemoryScope,
     OutboundConnector, ProjectId, ReceiptState, RecordStore, SessionId,
 };
-use redis::{ErrorKind, RedisError};
+use redis::{ErrorKind, RedisError, ServerErrorKind};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
 
 #[test]
@@ -130,10 +131,22 @@ fn error_mapping_classifies_transient_and_permanent_redis_errors() {
             "connection refused",
         )),
         RedisError::from(io::Error::new(io::ErrorKind::BrokenPipe, "broken pipe")),
-        RedisError::from((ErrorKind::BusyLoadingError, "loading dataset")),
-        RedisError::from((ErrorKind::TryAgain, "try again")),
-        RedisError::from((ErrorKind::ClusterDown, "cluster down")),
-        RedisError::from((ErrorKind::MasterDown, "master down")),
+        RedisError::from((
+            ErrorKind::Server(ServerErrorKind::BusyLoading),
+            "loading dataset",
+        )),
+        RedisError::from((ErrorKind::Server(ServerErrorKind::TryAgain), "try again")),
+        RedisError::from((
+            ErrorKind::Server(ServerErrorKind::ClusterDown),
+            "cluster down",
+        )),
+        RedisError::from((
+            ErrorKind::Server(ServerErrorKind::MasterDown),
+            "master down",
+        )),
+        RedisError::from((ErrorKind::Server(ServerErrorKind::Moved), "moved")),
+        RedisError::from((ErrorKind::Server(ServerErrorKind::Ask), "ask")),
+        RedisError::from((ErrorKind::Server(ServerErrorKind::NoScript), "no script")),
     ];
 
     for err in transient_cases {
@@ -154,9 +167,12 @@ fn error_mapping_classifies_transient_and_permanent_redis_errors() {
     let permanent_cases = [
         RedisError::from((ErrorKind::AuthenticationFailed, "invalid password")),
         RedisError::from((ErrorKind::InvalidClientConfig, "invalid client url")),
-        RedisError::from((ErrorKind::TypeError, "WRONGTYPE operation")),
-        RedisError::from((ErrorKind::ResponseError, "ERR syntax error")),
-        RedisError::from((ErrorKind::ParseError, "unexpected protocol byte")),
+        RedisError::from((ErrorKind::UnexpectedReturnType, "WRONGTYPE operation")),
+        RedisError::from((
+            ErrorKind::Server(ServerErrorKind::ResponseError),
+            "ERR syntax error",
+        )),
+        RedisError::from((ErrorKind::Parse, "unexpected protocol byte")),
     ];
 
     for err in permanent_cases {
@@ -173,6 +189,43 @@ fn error_mapping_classifies_transient_and_permanent_redis_errors() {
         );
         assert!(!mapped.is_retryable());
     }
+}
+
+/// The redis crate drops replies slower than 500ms by default. A dropped write may still have
+/// been applied, so deadlines belong to the caller's `Timeout` layer.
+#[tokio::test]
+async fn replies_slower_than_the_redis_crate_default_timeout_are_not_dropped() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("redis://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                while let Ok(n @ 1..) = socket.read(&mut buf).await {
+                    let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                    let reply = if request.contains("PING") {
+                        tokio::time::sleep(Duration::from_millis(800)).await;
+                        "+PONG\r\n".to_string()
+                    } else {
+                        // One reply per handshake command in the request.
+                        "+OK\r\n".repeat(request.matches('*').count())
+                    };
+                    if socket.write_all(reply.as_bytes()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+
+    let store = RedisRecordStore::connect(RedisConfig::new(url, "aether-slow"))
+        .await
+        .unwrap();
+    assert_eq!(
+        store.health_check().await.unwrap(),
+        ConnectorHealth::Healthy
+    );
 }
 
 #[cfg(feature = "contract-suite")]

@@ -11,8 +11,8 @@ use muninn_aether_core::{
     MemoryId, MemoryItem, MemoryReceipt, MemoryScope, OutboundConnector, PendingRecord, ProjectId,
     ReceiptState, RecordStore, Result, SecretString, SessionId,
 };
-use redis::aio::ConnectionManager;
-use redis::{AsyncCommands, ErrorKind, RedisError, Script};
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use redis::{AsyncCommands, ErrorKind, RedisError, Script, ServerErrorKind};
 use uuid::Uuid;
 
 const CONNECTOR_NAME: &str = "redis";
@@ -353,17 +353,19 @@ pub fn map_redis_error(err: RedisError) -> AetherError {
         || err.is_connection_dropped()
         || matches!(
             err.kind(),
-            ErrorKind::IoError
-                | ErrorKind::BusyLoadingError
-                | ErrorKind::TryAgain
-                | ErrorKind::MasterDown
-                | ErrorKind::ClusterDown
-                | ErrorKind::Moved
-                | ErrorKind::Ask
+            ErrorKind::Io
                 | ErrorKind::ClusterConnectionNotFound
-                | ErrorKind::NoScriptError
                 | ErrorKind::MasterNameNotFoundBySentinel
                 | ErrorKind::NoValidReplicasFoundBySentinel
+                | ErrorKind::Server(
+                    ServerErrorKind::BusyLoading
+                        | ServerErrorKind::TryAgain
+                        | ServerErrorKind::MasterDown
+                        | ServerErrorKind::ClusterDown
+                        | ServerErrorKind::Moved
+                        | ServerErrorKind::Ask
+                        | ServerErrorKind::NoScript
+                )
         );
 
     if is_transient {
@@ -407,7 +409,12 @@ impl RedisRecordStore {
         let keys = config.key_layout()?;
         let client = redis::Client::open(config.url.expose_secret().trim())
             .map_err(|err| AetherError::InvalidInput(format!("invalid redis url: {err}")))?;
-        let manager = ConnectionManager::new(client)
+        // The crate's default timeouts (500ms per reply) could drop the reply of a write that was
+        // applied. Deadlines belong to the caller's `Timeout` layer.
+        let manager_config = ConnectionManagerConfig::new()
+            .set_response_timeout(None)
+            .set_connection_timeout(None);
+        let manager = ConnectionManager::new_with_config(client, manager_config)
             .await
             .map_err(map_redis_error)?;
 
