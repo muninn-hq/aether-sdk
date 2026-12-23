@@ -25,7 +25,6 @@ pub use engine::VaultEngine;
 pub use git::{GitSyncOptions, GitSyncReport};
 pub use http::ControlPlaneServer;
 pub use mcp::McpServer;
-pub use reranker::{LexicalReranker, NoopReranker, Reranker, DEFAULT_RERANK_TOP_K};
 pub use types::{
     estimate_tokens, Amu, AmuId, AmuKind, AmuStatus, ApprovedMirrorEntry, CandidateId, ContentHash,
     DbTarget, DreamReport, InboxCheckbox, InboxEntry, InboxReconcileReport, RecallEntry,

@@ -23,7 +23,7 @@ use crate::git::{self, GitSyncOptions, GitSyncReport};
 use crate::inbox::{self, APPROVED_MIRROR_REL_PATH, INBOX_REL_PATH};
 use crate::parser::{self, HotRules, IgnoreRules, ParsedNote, ParsedSection};
 use crate::prefix;
-use crate::reranker::{LexicalReranker, Reranker};
+use crate::reranker::lexical_rerank;
 use crate::store::{to_memory_item, VaultStore};
 use crate::types::{
     Amu, AmuId, AmuKind, AmuStatus, CandidateId, ContentHash, DreamReport, InboxCheckbox,
@@ -42,7 +42,6 @@ pub struct VaultEngine {
     config: VaultConfig,
     store: VaultStore,
     embedder: Arc<dyn Embedder>,
-    reranker: Arc<dyn Reranker>,
     write_gate: Arc<AsyncMutex<()>>,
     shutdown_tx: watch::Sender<bool>,
     watcher_handle: Mutex<Option<JoinHandle<()>>>,
@@ -65,14 +64,9 @@ impl VaultEngine {
             .embedder_override
             .clone()
             .unwrap_or_else(|| Arc::new(HashedNgramEmbedder::default()));
-        let reranker: Arc<dyn Reranker> = config
-            .reranker_override
-            .clone()
-            .unwrap_or_else(|| Arc::new(LexicalReranker::default()));
         tracing::debug!(
             embedder_id = embedder.id(),
             embed_dims = embedder.dimensions(),
-            reranker_id = reranker.id(),
             "initialized vault engine"
         );
         let engine = Self {
@@ -80,7 +74,6 @@ impl VaultEngine {
             config,
             store,
             embedder,
-            reranker,
             write_gate: Arc::new(AsyncMutex::new(())),
             shutdown_tx,
             watcher_handle: Mutex::new(None),
@@ -507,7 +500,7 @@ impl VaultEngine {
                 .total_cmp(&a.score)
                 .then_with(|| a.amu.amu_id.cmp(&b.amu.amu_id))
         });
-        self.reranker.rerank(query_trimmed, &mut ranked_entries);
+        lexical_rerank(query_trimmed, &mut ranked_entries);
         let ranked_entries = cap_heading_diversity(ranked_entries, MAX_RECALL_HITS_PER_HEADING);
 
         Ok(prefix::format_recall_response(

@@ -12,7 +12,6 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::embedder::Embedder;
-use crate::reranker::Reranker;
 
 /// Hard token ceiling for the byte-stable static `HOT` prefix block.
 pub const HOT_PROFILE_MAX_TOKENS: usize = 2000;
@@ -591,7 +590,6 @@ pub struct VaultConfig {
     pub hot_budget: TokenBudget,
     pub sync_reindex_threshold: usize,
     pub(crate) embedder_override: Option<Arc<dyn Embedder>>,
-    pub(crate) reranker_override: Option<Arc<dyn Reranker>>,
 }
 
 impl fmt::Debug for VaultConfig {
@@ -606,10 +604,6 @@ impl fmt::Debug for VaultConfig {
             .field(
                 "embedder_id",
                 &self.embedder_override.as_ref().map(|e| e.id()),
-            )
-            .field(
-                "reranker_id",
-                &self.reranker_override.as_ref().map(|r| r.id()),
             )
             .finish()
     }
@@ -627,7 +621,6 @@ impl VaultConfig {
             hot_budget: TokenBudget(HOT_PROFILE_MAX_TOKENS),
             sync_reindex_threshold: DEFAULT_SYNC_REINDEX_THRESHOLD,
             embedder_override: None,
-            reranker_override: None,
         }
     }
 
@@ -648,11 +641,6 @@ impl VaultConfig {
         self
     }
 
-    pub fn with_hot_budget(mut self, budget: TokenBudget) -> Self {
-        self.hot_budget = budget;
-        self
-    }
-
     pub fn with_sync_reindex_threshold(mut self, threshold: usize) -> Self {
         self.sync_reindex_threshold = threshold;
         self
@@ -660,11 +648,6 @@ impl VaultConfig {
 
     pub fn with_embedder(mut self, embedder: Arc<dyn Embedder>) -> Self {
         self.embedder_override = Some(embedder);
-        self
-    }
-
-    pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Self {
-        self.reranker_override = Some(reranker);
         self
     }
 }

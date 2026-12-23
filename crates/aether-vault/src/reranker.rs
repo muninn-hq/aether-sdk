@@ -2,125 +2,71 @@ use std::collections::HashSet;
 
 use crate::types::RecallEntry;
 
-/// Default top-K RRF candidate slice evaluated by [`LexicalReranker`].
-pub const DEFAULT_RERANK_TOP_K: usize = 30;
+/// Default top-K RRF candidate slice evaluated by [`lexical_rerank`].
+const DEFAULT_RERANK_TOP_K: usize = 30;
 
-/// Second-stage reranker applied over top RRF recall candidates.
-pub trait Reranker: Send + Sync {
-    /// Stable identifier for diagnostics and telemetry.
-    fn id(&self) -> &str;
-    /// Maximum candidate prefix length reranked per recall query.
-    fn top_k(&self) -> usize {
-        DEFAULT_RERANK_TOP_K
+/// Second-stage lexical rerank (no model) scoring query-document term coverage, ordered phrase
+/// adjacency, and heading-path alignment over the top RRF candidates, in place.
+pub(crate) fn lexical_rerank(query: &str, candidates: &mut [RecallEntry]) {
+    let limit = candidates.len().min(DEFAULT_RERANK_TOP_K);
+    if limit <= 1 {
+        return;
     }
-    /// Reranks `candidates` in place.
-    fn rerank(&self, query: &str, candidates: &mut [RecallEntry]);
-}
-
-/// No-op reranker preserving raw RRF ordering.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoopReranker;
-
-impl Reranker for NoopReranker {
-    fn id(&self) -> &str {
-        "noop"
+    let query_tokens = tokenize_lower(query);
+    if query_tokens.is_empty() {
+        return;
     }
+    let unique_query: HashSet<&str> = query_tokens.iter().map(String::as_str).collect();
+    let query_norm = query_tokens.join(" ");
 
-    fn rerank(&self, _query: &str, _candidates: &mut [RecallEntry]) {}
-}
+    for entry in &mut candidates[..limit] {
+        let heading_tokens = tokenize_lower(&entry.amu.heading_path);
+        let fact_tokens = tokenize_lower(&entry.amu.distilled_fact);
+        let mut combined_tokens = Vec::with_capacity(heading_tokens.len() + fact_tokens.len());
+        combined_tokens.extend(heading_tokens.iter().cloned());
+        combined_tokens.extend(fact_tokens.iter().cloned());
 
-/// Lexical reranker (no model) scoring query-document term coverage, ordered phrase
-/// adjacency, and heading-path alignment over the top-`K` RRF candidates.
-#[derive(Debug, Clone)]
-pub struct LexicalReranker {
-    top_k: usize,
-}
+        let combined_set: HashSet<&str> = combined_tokens.iter().map(String::as_str).collect();
+        let heading_set: HashSet<&str> = heading_tokens.iter().map(String::as_str).collect();
 
-impl LexicalReranker {
-    pub fn with_top_k(mut self, top_k: usize) -> Self {
-        self.top_k = top_k.max(1);
-        self
-    }
-}
+        let matched_unique = unique_query
+            .iter()
+            .filter(|t| combined_set.contains(*t))
+            .count();
+        let token_coverage = matched_unique as f32 / unique_query.len() as f32;
 
-impl Default for LexicalReranker {
-    fn default() -> Self {
-        Self {
-            top_k: DEFAULT_RERANK_TOP_K,
-        }
-    }
-}
+        let heading_matched = unique_query
+            .iter()
+            .filter(|t| heading_set.contains(*t))
+            .count();
+        let heading_coverage = heading_matched as f32 / unique_query.len() as f32;
 
-impl Reranker for LexicalReranker {
-    fn id(&self) -> &str {
-        "lexical-v1"
-    }
+        let bigram_ratio = ordered_bigram_ratio(&query_tokens, &combined_tokens);
 
-    fn top_k(&self) -> usize {
-        self.top_k
-    }
-
-    fn rerank(&self, query: &str, candidates: &mut [RecallEntry]) {
-        let limit = candidates.len().min(self.top_k);
-        if limit <= 1 {
-            return;
-        }
-        let query_tokens = tokenize_lower(query);
-        if query_tokens.is_empty() {
-            return;
-        }
-        let unique_query: HashSet<&str> = query_tokens.iter().map(String::as_str).collect();
-        let query_norm = query_tokens.join(" ");
-
-        for entry in &mut candidates[..limit] {
-            let heading_tokens = tokenize_lower(&entry.amu.heading_path);
-            let fact_tokens = tokenize_lower(&entry.amu.distilled_fact);
-            let mut combined_tokens = Vec::with_capacity(heading_tokens.len() + fact_tokens.len());
-            combined_tokens.extend(heading_tokens.iter().cloned());
-            combined_tokens.extend(fact_tokens.iter().cloned());
-
-            let combined_set: HashSet<&str> = combined_tokens.iter().map(String::as_str).collect();
-            let heading_set: HashSet<&str> = heading_tokens.iter().map(String::as_str).collect();
-
-            let matched_unique = unique_query
-                .iter()
-                .filter(|t| combined_set.contains(*t))
-                .count();
-            let token_coverage = matched_unique as f32 / unique_query.len() as f32;
-
-            let heading_matched = unique_query
-                .iter()
-                .filter(|t| heading_set.contains(*t))
-                .count();
-            let heading_coverage = heading_matched as f32 / unique_query.len() as f32;
-
-            let bigram_ratio = ordered_bigram_ratio(&query_tokens, &combined_tokens);
-
-            let phrase_bonus = if query_tokens.len() >= 2 {
-                let heading_norm = heading_tokens.join(" ");
-                let fact_norm = fact_tokens.join(" ");
-                if heading_norm.contains(&query_norm) || fact_norm.contains(&query_norm) {
-                    1.0
-                } else {
-                    0.0
-                }
+        let phrase_bonus = if query_tokens.len() >= 2 {
+            let heading_norm = heading_tokens.join(" ");
+            let fact_norm = fact_tokens.join(" ");
+            if heading_norm.contains(&query_norm) || fact_norm.contains(&query_norm) {
+                1.0
             } else {
                 0.0
-            };
+            }
+        } else {
+            0.0
+        };
 
-            let cross_score = 0.40 * token_coverage
-                + 0.30 * bigram_ratio
-                + 0.15 * phrase_bonus
-                + 0.15 * heading_coverage;
-            entry.score += cross_score * entry.amu.authority_weight.max(0.1) * 0.10;
-        }
-
-        candidates[..limit].sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then_with(|| a.amu.amu_id.cmp(&b.amu.amu_id))
-        });
+        let cross_score = 0.40 * token_coverage
+            + 0.30 * bigram_ratio
+            + 0.15 * phrase_bonus
+            + 0.15 * heading_coverage;
+        entry.score += cross_score * entry.amu.authority_weight.max(0.1) * 0.10;
     }
+
+    candidates[..limit].sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| a.amu.amu_id.cmp(&b.amu.amu_id))
+    });
 }
 
 fn tokenize_lower(text: &str) -> Vec<String> {
@@ -181,7 +127,7 @@ mod tests {
     }
 
     #[test]
-    fn lexical_reranker_promotes_exact_phrase_and_heading_match_under_50ms() {
+    fn lexical_rerank_promotes_exact_phrase_and_heading_match_under_50ms() {
         let mut candidates = Vec::new();
         // Top RRF entry only matches scattered keywords.
         candidates.push(make_entry(
@@ -206,9 +152,8 @@ mod tests {
             0.015,
         ));
 
-        let reranker = LexicalReranker::default();
         let start = Instant::now();
-        reranker.rerank("token rotation", &mut candidates);
+        lexical_rerank("token rotation", &mut candidates);
         let elapsed = start.elapsed();
 
         assert!(
