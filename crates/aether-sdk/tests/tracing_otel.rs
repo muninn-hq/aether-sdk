@@ -300,3 +300,27 @@ fn zero_boilerplate_memory_manager_emits_otel_client_spans() {
         Some("OK")
     );
 }
+
+#[test]
+fn with_connector_tracing_false_emits_no_connector_spans() {
+    let collector = SpanCollector::default();
+    let _guard = tracing::subscriber::set_default(collector.clone());
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let manager = MemoryManager::builder(Arc::new(InMemoryBackend::new()))
+            .with_connector_tracing(false)
+            .build();
+        let pid = ProjectId::new("proj-untraced").unwrap();
+        manager
+            .remember(MemoryInput::new(pid, "No connector spans"))
+            .await
+            .unwrap();
+    });
+
+    assert_eq!(collector.find_by_name("aether.remember").len(), 1);
+    assert!(collector.find_by_name("connector_op").is_empty());
+}

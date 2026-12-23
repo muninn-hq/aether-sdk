@@ -20,7 +20,7 @@ Project Aether splits memory infrastructure across five workspace crates under `
 | `crates/aether-cortex` | `muninn-aether-cortex` | `Indexer` sync engine, `PersonalizedPageRank`, and `recall` steps |
 | `crates/aether-adapters` | `muninn-aether-adapters` | `InMemoryBackend`, middleware wrappers, contract tests, and 7 drivers |
 | `crates/aether-sdk` | `muninn-aether-sdk` | Optional `MemoryManager` facade and `otel` telemetry preset |
-| `crates/aether-vault` | `muninn-aether-vault` | Obsidian vault compiler, team HTTP and Git gateway, KV warmer, and `aether-mcp` |
+| `crates/aether-vault` | `muninn-aether-vault` | Obsidian vault compiler, team HTTP and Git gateway, and `aether-mcp` |
 
 Aether is model-free. It does not call LLMs, split documents into chunks, generate embeddings, or extract entities. Your application computes vectors and extracts entities in its own pipeline, then passes plain Rust structs to Aether.
 
@@ -30,8 +30,8 @@ Create a new binary crate, or add these dependencies to an existing `Cargo.toml`
 
 ```toml
 [dependencies]
-muninn-aether-core = "0.1.0"
-muninn-aether-adapters = "0.1.0"
+muninn-aether-core = "0.2.0"
+muninn-aether-adapters = "0.2.0"
 serde_json = "1.0"
 tokio = { version = "1.40", features = ["macros", "rt-multi-thread"] }
 ```

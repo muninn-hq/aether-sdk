@@ -56,16 +56,25 @@ pub struct RawCli {
     #[arg(long, global = true, value_name = "KEY")]
     pub api_key: Option<String>,
 
-    /// Inference endpoint for GPU KV-cache warming [env: AETHER_KV_ENDPOINT]
-    #[arg(long, global = true, value_name = "URL")]
+    /// Retired. Accepted so configs saved by 0.1.3 and earlier still start
+    #[arg(long, global = true, hide = true)]
     pub kv_endpoint: Option<String>,
 
-    /// Default model id for KV-cache hints [env: AETHER_KV_MODEL]
-    #[arg(long, global = true, value_name = "ID")]
+    /// Retired. See `kv_endpoint`
+    #[arg(long, global = true, hide = true)]
     pub kv_model: Option<String>,
 
     #[command(subcommand)]
     pub command: Option<Command>,
+}
+
+impl RawCli {
+    /// Message for stderr when a saved config still passes retired flags.
+    pub fn retired_flags_warning(&self) -> Option<&'static str> {
+        (self.kv_endpoint.is_some() || self.kv_model.is_some()).then_some(
+            "warning: --kv-endpoint and --kv-model were removed and are ignored. Rerun `aether-mcp setup` to clean your MCP client configs.",
+        )
+    }
 }
 
 #[derive(Debug, Subcommand)]

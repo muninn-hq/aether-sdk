@@ -41,7 +41,6 @@ The **Local server quickstart** buttons (**Copy install**, **Copy service instal
 | **Sync debounce (ms)** | Leave at `1500`, or pick `500` to `10000`. |
 | **Auto-pull interval (seconds)** | Set a positive number if you want `Aether/Inbox.md` and `Aether/Compiled/Approved.md` to refresh in the background. |
 | **Run Dream consolidation on push** | Leave off unless you use an `Admin` key or a local server. |
-| **Enable GPU KV-cache warming** | Leave off unless you run your own vLLM or SGLang server. |
 
 ## Run the first sync
 

@@ -48,9 +48,9 @@ All production drivers in `crates/aether-adapters/Cargo.toml` are disabled by de
 
 ```toml
 [dependencies]
-muninn-aether-core = "0.1.0"
-muninn-aether-sdk = "0.1.0"
-muninn-aether-adapters = { version = "0.1.0", features = [
+muninn-aether-core = "0.2.0"
+muninn-aether-sdk = "0.2.0"
+muninn-aether-adapters = { version = "0.2.0", features = [
     "sqlite",
     "redis",
     "qdrant",
@@ -175,7 +175,7 @@ cargo test -p muninn-aether-adapters --all-features
 QDRANT_URL=http://127.0.0.1:16333 \
 NEO4J_URL=http://127.0.0.1:17474 \
 NEO4J_PASSWORD=aether_dev \
-PGVECTOR_URL=postgresql://aether:aether_dev@127.0.0.1:15432/aether \
+PGVECTOR_DATABASE_URL=postgresql://aether:aether_dev@127.0.0.1:15432/aether \
 REDIS_URL=redis://127.0.0.1:16379 \
 cargo test -p muninn-aether-sdk --test live_docker --features live-docker -- --ignored
 ```

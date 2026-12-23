@@ -7,9 +7,6 @@ export interface AetherPluginSettings {
   syncDebounceMs: number;
   autoPullIntervalSec: number;
   runDreamOnPush: boolean;
-  kvWarmingEnabled: boolean;
-  kvEndpoint: string;
-  kvModel: string;
 }
 
 export const DEFAULT_SETTINGS: AetherPluginSettings = {
@@ -19,9 +16,6 @@ export const DEFAULT_SETTINGS: AetherPluginSettings = {
   syncDebounceMs: 1500,
   autoPullIntervalSec: 0,
   runDreamOnPush: false,
-  kvWarmingEnabled: false,
-  kvEndpoint: '',
-  kvModel: '',
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -46,9 +40,6 @@ export function normalizePluginSettings(raw: unknown): AetherPluginSettings {
   if (!isPlainObject(raw)) {
     return {...DEFAULT_SETTINGS};
   }
-  const kvEndpoint =
-    typeof raw.kvEndpoint === 'string' ? raw.kvEndpoint.trim() : DEFAULT_SETTINGS.kvEndpoint;
-  const kvModel = typeof raw.kvModel === 'string' ? raw.kvModel.trim() : DEFAULT_SETTINGS.kvModel;
   return {
     endpointUrl:
       typeof raw.endpointUrl === 'string' && raw.endpointUrl.trim().length > 0
@@ -68,13 +59,6 @@ export function normalizePluginSettings(raw: unknown): AetherPluginSettings {
       typeof raw.runDreamOnPush === 'boolean'
         ? raw.runDreamOnPush
         : DEFAULT_SETTINGS.runDreamOnPush,
-    // Existing KV configuration keeps the feature on after upgrading; new installs start with it off.
-    kvWarmingEnabled:
-      typeof raw.kvWarmingEnabled === 'boolean'
-        ? raw.kvWarmingEnabled
-        : kvEndpoint.length > 0 || kvModel.length > 0,
-    kvEndpoint,
-    kvModel,
   };
 }
 

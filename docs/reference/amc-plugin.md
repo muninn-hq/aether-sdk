@@ -17,9 +17,6 @@ Obsidian prefixes every command with the plugin name, so **Sync vault with Aethe
 | **Sync debounce (ms)** | `1500` | How long to wait after an edit before pushing. Accepts `500` to `10000`. |
 | **Auto-pull interval (seconds)** | `0` | Background refresh of `Aether/Inbox.md` and `Aether/Compiled/Approved.md`. `0` turns it off. |
 | **Run Dream consolidation on push** | Off | Runs Dream after each push. Needs an `Admin` key on an authenticated server. |
-| **Enable GPU KV-cache warming** | Off | Shows the KV settings and the **Warm GPU KV cache** command. For people who run their own vLLM or SGLang server. |
-| **KV endpoint (optional)** | Empty | Inference endpoint for KV-cache warming. |
-| **Default KV model** | Empty | Model id sent to `POST /v1/kv/warm`, for example `llama-3.1-8b`. |
 
 The **Connection** card at the top of the settings tab checks `GET /v1/vault/pull` when you open the tab and after you change the URL or key.
 It shows one of **Connected to aether-mcp**, **Can't reach aether-mcp**, **The server rejected the API key**, or **Connection problem**.
@@ -32,7 +29,6 @@ It shows one of **Connected to aether-mcp**, **Can't reach aether-mcp**, **The s
 | `aether-open-inbox-review` | **Open Aether inbox review** | Opens the inbox pane to approve or reject proposed memories. |
 | `aether-trigger-dream-pass` | **Trigger dream pass** | Calls `POST /v1/dream` to extract candidate facts and flag contradictions from Daily Notes. |
 | `aether-git-sync` | **Git sync team vault** | Calls `POST /v1/git/sync`. See [Share a vault with a team](../guides/team-and-remote-setup.md). |
-| `aether-warm-kv-cache` | **Warm GPU KV cache** | Calls `POST /v1/kv/warm`. Only available when KV-cache warming is enabled. |
 
 Plugin command IDs and settings keys are stable across releases, so hotkeys and saved settings keep working.
 

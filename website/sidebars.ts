@@ -48,7 +48,7 @@ const sidebars: SidebarsConfig = {
             'series/02-five-composable-levels',
             'series/03-production-storage-backends',
             'series/04-obsidian-vault-and-mcp',
-            'series/05-team-git-auth-and-kv-warming',
+            'series/05-team-git-and-auth',
           ],
         },
         'sdk/usage',
@@ -63,7 +63,7 @@ const sidebars: SidebarsConfig = {
       label: 'Concepts',
       items: [
         'concepts/index',
-        'concepts/vault-amu-and-kv-cache',
+        'concepts/vault-amu-and-prefix-caching',
         'concepts/scopes-tiers-and-forgetting',
         'concepts/hybrid-recall-and-ppr',
         'concepts/storage-and-consistency',

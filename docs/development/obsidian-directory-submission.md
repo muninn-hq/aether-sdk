@@ -75,10 +75,6 @@ A server-side guard also refuses to delete a private note from disk.
 It writes `Aether/Inbox.md` and `Aether/Compiled/Approved.md` inside the vault, and its own settings in `data.json`.
 The API key is stored in `data.json` in plain text, like other plugin settings.
 
-**Optional feature.**
-GPU KV-cache warming is off by default and aimed at people who run their own vLLM or SGLang server.
-It only adds one command and two settings when enabled.
-
 ## Legacy pull request entry
 
 If a pull request to `obsidianmd/obsidian-releases` is requested, append this object to the end of `community-plugins.json`.

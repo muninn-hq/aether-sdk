@@ -24,7 +24,7 @@ chroma = ["dep:reqwest"]
 pgvector = ["dep:sqlx", "dep:pgvector"]
 
 [dependencies]
-muninn-aether-core = { path = "../aether-core", version = "0.1.0" }
+muninn-aether-core = { path = "../aether-core", version = "0.2.0" }
 async-trait.workspace = true
 chrono.workspace = true
 petgraph.workspace = true

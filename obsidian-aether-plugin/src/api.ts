@@ -5,35 +5,16 @@ import type {
   GitSyncReport,
   InboxDecision,
   InboxListResponse,
-  KvCacheStats,
-  KvWarmReport,
   SyncReport,
   VaultPullResponse,
   VaultPushRequest,
   VaultPushResponse,
   VaultStatusReport,
-  WarmKvRequest,
 } from './types.ts';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
 export const DEFAULT_CONTROL_PLANE_URL = 'http://127.0.0.1:14771';
-
-/**
- * Validates that the companion control-plane URL points strictly to loopback HTTP.
- */
-export function assertLoopbackBaseUrl(rawUrl: string): string {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'http:') {
-    throw new Error(`Aether control plane requires http:// loopback URL (got ${parsed.protocol})`);
-  }
-  if (!LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
-    throw new Error(
-      `Aether control plane must bind strictly to loopback, refusing host "${parsed.hostname}"`,
-    );
-  }
-  return parsed.origin;
-}
 
 export interface BaseUrlValidationOptions {
   apiKey?: string;
@@ -83,9 +64,7 @@ export interface AetherClientOptions {
   fetchImpl?: FetchLike;
   apiKey?: string;
   allowInsecureRemoteHttp?: boolean;
-  defaultKvModel?: string;
   runDreamOnPush?: boolean;
-  kvWarmingEnabled?: boolean;
 }
 
 /**
@@ -144,18 +123,6 @@ export class AetherControlClient {
 
   async pushVaultChanges(req: VaultPushRequest = {}): Promise<VaultPushResponse> {
     return this.request<VaultPushResponse>('POST', '/v1/vault/push', req);
-  }
-
-  async warmKvCache(req: WarmKvRequest): Promise<KvWarmReport> {
-    return this.request<KvWarmReport>('POST', '/v1/kv/warm', req);
-  }
-
-  async getKvStats(modelId?: string): Promise<KvCacheStats> {
-    const query =
-      modelId && modelId.trim().length > 0
-        ? `?model_id=${encodeURIComponent(modelId.trim())}`
-        : '';
-    return this.request<KvCacheStats>('GET', `/v1/kv/stats${query}`);
   }
 
   private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {

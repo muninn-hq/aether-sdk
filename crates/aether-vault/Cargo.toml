@@ -12,10 +12,9 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-muninn-aether-core = { path = "../aether-core", version = "0.1.0" }
-muninn-aether-cortex = { path = "../aether-cortex", version = "0.1.0" }
+muninn-aether-core = { path = "../aether-core", version = "0.2.0" }
+muninn-aether-cortex = { path = "../aether-cortex", version = "0.2.0" }
 chrono.workspace = true
-petgraph.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

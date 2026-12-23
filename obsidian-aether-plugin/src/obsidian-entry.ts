@@ -182,9 +182,7 @@ export default class ObsidianDesktopPlugin extends Plugin implements AetherSetti
     return {
       fetchImpl,
       apiKey: this.settings.apiKey || undefined,
-      defaultKvModel: this.settings.kvModel || undefined,
       runDreamOnPush: this.settings.runDreamOnPush,
-      kvWarmingEnabled: this.settings.kvWarmingEnabled,
     };
   }
 
@@ -204,14 +202,8 @@ export default class ObsidianDesktopPlugin extends Plugin implements AetherSetti
     this.addCommand({
       id: cmd.id,
       name: cmd.name,
-      checkCallback: (checking: boolean) => {
-        if (cmd.available && !cmd.available()) {
-          return false;
-        }
-        if (!checking) {
-          void run();
-        }
-        return true;
+      callback: () => {
+        void run();
       },
     });
   }

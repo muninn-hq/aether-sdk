@@ -43,6 +43,8 @@ const config: Config = {
           {from: '/docs/reference/crates-and-apis', to: '/docs/sdk/crates-and-apis'},
           {from: '/docs/reference/storage-backends-and-flags', to: '/docs/sdk/storage-backends-and-flags'},
           {from: '/docs/reference/aether-mcp-and-http-api', to: '/docs/reference/aether-mcp'},
+          {from: '/docs/concepts/vault-amu-and-kv-cache', to: '/docs/concepts/vault-amu-and-prefix-caching'},
+          {from: '/docs/series/05-team-git-auth-and-kv-warming', to: '/docs/series/05-team-git-and-auth'},
         ],
       },
     ],

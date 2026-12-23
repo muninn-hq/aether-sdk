@@ -11,7 +11,6 @@ import type {
   GitSyncReport,
   InboxDecision,
   InboxEntry,
-  KvWarmReport,
   SyncReport,
   VaultEvent,
   VaultNotePush,
@@ -35,8 +34,6 @@ export interface ObsidianCommandDescriptor {
   id: string;
   name: string;
   callback: () => Promise<unknown>;
-  /** When it returns false the command is hidden from the palette. */
-  available?: () => boolean;
 }
 
 export interface ObsidianHostAdapter {
@@ -202,10 +199,6 @@ export function formatGitSyncNotice(report: GitSyncReport): string {
   return `Git sync finished on ${report.branch} (${conflicts}): ${plural(report.aether_conflicts_resolved, 'Aether conflict')} resolved.`;
 }
 
-export function formatKvWarmNotice(report: KvWarmReport): string {
-  return `KV cache warmed for ${report.model_id}: ${plural(report.tokens_warmed, 'token')}, about ${report.ttft_reduction_pct.toFixed(1)}% faster first token.`;
-}
-
 export function formatVaultSyncNotice(report: SyncReport): string {
   const parts: string[] = [];
   if (report.files_updated > 0) {
@@ -324,14 +317,12 @@ function capitalize(text: string): string {
 
 /**
  * Companion plugin wiring the Obsidian status bar, 1-click Inbox review pane,
- * Dream pass, Git sync, and KV-cache warming commands.
+ * Dream pass, and Git sync commands.
  */
 export class AetherCompanionPlugin {
   client: AetherControlClient;
   readonly inboxController: InboxReviewController;
-  defaultKvModel: string;
   runDreamOnPush: boolean;
-  kvWarmingEnabled: boolean;
   private readonly host: ObsidianHostAdapter;
   private readonly lastWrittenHashes = new Map<string, string>();
   private statusBar: StatusBarHandle | null = null;
@@ -343,9 +334,7 @@ export class AetherCompanionPlugin {
   ) {
     this.host = host;
     this.client = new AetherControlClient(baseUrl, fetchOrOptions);
-    this.defaultKvModel = resolveDefaultKvModel(fetchOrOptions);
     this.runDreamOnPush = resolveRunDreamOnPush(fetchOrOptions);
-    this.kvWarmingEnabled = resolveKvWarmingEnabled(fetchOrOptions);
     this.inboxController = new InboxReviewController(
       () => this.client,
       async () => {
@@ -360,9 +349,7 @@ export class AetherCompanionPlugin {
     fetchOrOptions: FetchLike | AetherClientOptions = {},
   ): void {
     this.client = new AetherControlClient(baseUrl, fetchOrOptions);
-    this.defaultKvModel = resolveDefaultKvModel(fetchOrOptions);
     this.runDreamOnPush = resolveRunDreamOnPush(fetchOrOptions);
-    this.kvWarmingEnabled = resolveKvWarmingEnabled(fetchOrOptions);
   }
 
   async onload(): Promise<void> {
@@ -389,12 +376,6 @@ export class AetherCompanionPlugin {
       id: 'aether-git-sync',
       name: 'Git sync team vault',
       callback: async () => this.gitSync(),
-    });
-    this.host.addCommand({
-      id: 'aether-warm-kv-cache',
-      name: 'Warm GPU KV cache',
-      callback: async () => this.warmKvCache(),
-      available: () => this.kvWarmingEnabled,
     });
     this.host.onVaultEvent?.(async (event) => {
       await this.handleVaultEvent(event);
@@ -464,15 +445,6 @@ export class AetherCompanionPlugin {
     await this.inboxController.refresh();
     await this.refreshStatus();
     this.host.notify(formatGitSyncNotice(report));
-    return report;
-  }
-
-  async warmKvCache(modelId = this.defaultKvModel, scope?: string): Promise<KvWarmReport> {
-    const report = await this.client.warmKvCache({
-      model_id: modelId,
-      scope,
-    });
-    this.host.notify(formatKvWarmNotice(report));
     return report;
   }
 
@@ -673,16 +645,6 @@ export class AetherCompanionPlugin {
     this.lastWrittenHashes.set(normPath, nextHash);
     await this.host.writeFile(path, content);
   }
-}
-
-function resolveDefaultKvModel(fetchOrOptions: FetchLike | AetherClientOptions): string {
-  return typeof fetchOrOptions === 'object' && fetchOrOptions.defaultKvModel
-    ? fetchOrOptions.defaultKvModel
-    : 'llama-3.1-8b';
-}
-
-function resolveKvWarmingEnabled(fetchOrOptions: FetchLike | AetherClientOptions): boolean {
-  return typeof fetchOrOptions === 'object' && Boolean(fetchOrOptions.kvWarmingEnabled);
 }
 
 function resolveRunDreamOnPush(fetchOrOptions: FetchLike | AetherClientOptions): boolean {
